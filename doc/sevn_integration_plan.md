@@ -14,22 +14,6 @@ this document lists only open defects and questions.
 
 ## 1. Confirmed Defects (Require Development)
 
-### D1 Random seed not wired into PeTar's parallel random system — High priority
-- Symptom: the SEVN branch of `BSEManager::initial()` wrote the seed into a local
-  `struct {int idum;} value3_` (SEVN declaration block of bse_interface.h), but
-  **the SEVN library never reads that struct** (it uses its own `utilities`
-  random numbers); meanwhile `construct_default_sevn_params()` drops `rseed`
-  via `unneeded_options`, so users cannot pass a seed to SEVN at all.
-  (The dead `value3_`/`rand3_` plumbing and the unused `-idum` option were
-  removed on 2026-10-04 — see lessons-learned.)
-- Consequences: (1) random processes such as SN kicks in SEVN mode are
-  **not reproducible** and the seed is uncontrolled run-to-run; (2) `rand_manager`
-  (data.par randseeds, per-thread seeds) still writes its files in SEVN mode,
-  creating the illusion of seed management with no consumer; (3) under MPI the
-  SEVN-internal random sequence may repeat across ranks (unverified).
-- Plan: expose `rseed` in `default_params_sevn` and fill it in
-  `BSEManager::initial()` from the per-rank/per-thread seeds of `rand_manager`.
-
 ### D2 GW merger recoil (gw_kick) not wired into the SEVN path — High priority
 - Symptom: the experiment-branch GW recoil chain (`GWKick::calcKickVel/calcFinalMass`,
   `getCompactChiRandom`, `compactOspinToChi`; shared region bse_interface.h
@@ -82,14 +66,14 @@ this document lists only open defects and questions.
 ### D6 Remaining BSE→SEVN capability comparison (initial survey, pending runtime confirmation)
 | BSE-family feature | SEVN status |
 |---|---|
-| SN kick (velocity + direction) | Native (in-library); SSE `sn_kick` events verified (9 in the 12 Myr run); direction randomness affected by the D1 seed issue |
+| SN kick (velocity + direction) | Native (in-library); SSE `sn_kick` events verified (9 in the 12 Myr run) |
 | GW merger recoil + remnant mass | **Missing** (D2) |
 | Hyperbolic/binary TDE | Criterion shared but unverified (D5) |
 | Mass transfer / CE / common envelope | Native in SEVN (evolv2_SEVN/merge_SEVN), semantics differ from BSE, events via the BEvent columns |
 | Dynamical (hyperbolic) merger records | Unverified (depends on the event-flag chain working in the SEVN branch) |
 | 3D spin/chi | **Missing** (D3, scalar only) |
 | Metallicity / table coverage | Limited: MIST **gold** set only (verified 0.7–80 M☉ at Z=0.00142857, discrete Z ≤0.00452; usage details in SKILL.md Gate 4 and `sample/star_cluster_plummer_N1k_binaries_sevn.sh`) |
-| Random-number reproducibility | **Missing** (D1) |
+| Random-number reproducibility | Seeded from `--rand-seed` via PeTar's random generator |
 
 ## 2. Tooling Leftovers (Low priority)
 - `petar.select --require sevn` is supported, but the actual selection flow for
@@ -111,8 +95,7 @@ this document lists only open defects and questions.
    entry; workaround documented in the N1k-binaries samples).
 
 ## 4. Recommended Implementation Order
-1. D1 seed wiring (reproducibility is a prerequisite for scientific output);
-2. D2 GW recoil wiring (the core physics gap);
-3. D4+D5 event-stream and TDE verification (D4 binary scenario unblocked
+1. D2 GW recoil wiring (the core physics gap);
+2. D4+D5 event-stream and TDE verification (D4 binary scenario unblocked
    2026-10-26, see D4);
-4. D3 spin semantics, §2 tooling leftovers.
+3. D3 spin semantics, §2 tooling leftovers.

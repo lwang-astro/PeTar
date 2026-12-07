@@ -397,15 +397,10 @@ dynamical tide remains inactive.
 
 ##### Random numbers in stellar evolution
 
-For BSE-based packages (`bse`, `mobse`, `bseEmp`), all random processes of the stellar
+All random processes of the stellar
 evolution (e.g. supernova kicks and spin directions) draw random numbers from PeTar's
 parallel random generator, which is seeded with `--rand-seed` (or restored from the
 `.randseeds` file on restart).
-
-For `sevn`, random processes are handled by SEVN's own internal random generator, which
-is **not yet connected to PeTar's seeding**: `--rand-seed` has no effect on SEVN, so
-SEVN runs are currently not bit-wise reproducible. This is a known limitation; see
-`doc/sevn_integration_plan.md` (item D1) for the planned fix.
 
 ##### Micro-tidal disruption events
 

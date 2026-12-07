@@ -36,9 +36,6 @@ fi
 # - '-m 0.7 -m 80' in the mcluster call restricts stellar masses (primaries and
 #   secondaries) to the table grid range: masses outside abort in stellar
 #   initialisation.
-# NOTE: SEVN random processes (e.g. SN kicks) are not yet seeded by PeTar, so
-# runs are not bit-wise reproducible (see README, "Random numbers in stellar
-# evolution").
 # NOTE: the former '--hermite-n-neighbor-max 2000' workaround (raising the
 # hard-integrator group neighbor list cap when the most massive stars exceed
 # 300 neighbors) is no longer needed: neighbor lists now grow on demand.
