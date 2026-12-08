@@ -963,10 +963,8 @@ class BinaryEvent{
 #ifdef SEVN
 
 // NOTE: the legacy BSE random-seed common blocks (value3_/rand3_, Fortran
-// COMMON /VALUE3/, /RAND3/) are intentionally NOT declared here: the SEVN
-// library never reads them and BSE-family kicks draw from PeTar's parallel
-// random generator (rand_f64, seeded via --rand-seed/--rand-seedfile).
-// See doc/sevn_integration_plan.md (D1) for the SEVN seeding gap.
+// COMMON /VALUE3/, /RAND3/) are intentionally NOT declared here: PeTar's parallel
+// random generator (rand_f64, seeded via --rand-seed/--rand-seedfile) is used instead.
 
 void evolv1_SEVN(StarParameter* star, StarParameterOut* out, double* tphysf, double* z,
                  std::map<std::string, std::string>* input_params_SEVN);

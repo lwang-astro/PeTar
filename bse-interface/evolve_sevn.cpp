@@ -3,6 +3,7 @@
 //
 #include <csignal>
 #include <cmath>
+#include <cstdint>
 #include <IO.h>
 #include <string>
 #include <vector>
@@ -142,6 +143,11 @@ std::string construct_plife_full(StarParameter* star) {
     return "%" + number_to_string_with_precision(star->Plife_SEVN * 100) + ":" + std::to_string(star->Phase_SEVN);
 }
 
+static uint64_t draw_sevn_seed() {
+    const uint64_t seed = rand_uint64();
+    return seed != 0 ? seed : 1; // SEVN replaces a 0 seed with a non-reproducible random one
+}
+
 Star construct_sevnstar(StarParameter* star, const double* tphysf, const double* z,
                         std::map<std::string, std::string>* params_sevn,
                         size_t ID = 0) {
@@ -174,7 +180,7 @@ Star construct_sevnstar(StarParameter* star, const double* tphysf, const double*
 
     Star sevnstar = [&]() {
         try {
-            return Star(&(petarsevnio(params_sevn)), init_params, ID, false);
+            return Star(&(petarsevnio(params_sevn)), init_params, ID, false, draw_sevn_seed());
         } catch (const std::exception& err) {
             //Catch all errors
             std::cerr << err.what() << '\n';
@@ -223,7 +229,7 @@ Binstar construct_sevnbinary(StarParameter* star1, StarParameter* star2, const d
     size_t ID = 2;
     Binstar sevnbinary = [&]() {
         try {
-            return Binstar(&(petarsevnio(params_sevn)), init_params, ID);
+            return Binstar(&(petarsevnio(params_sevn)), init_params, ID, draw_sevn_seed());
         } catch (const std::exception& err) {
             //Catch all errors
             std::cerr << err.what() << '\n';

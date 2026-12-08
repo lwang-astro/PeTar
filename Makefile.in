@@ -394,8 +394,8 @@ build:
 build/@PROG_NAME@:  $(SRC) $(SE_OBJS) $(OBJS) $(LIBFILES) $(RANDFILES) $(SDAR_SRC) src/build_info.hpp |build
 	$(CXX) $(PETAR_INCLUDE) $(OPTFLAGS) $(CXXFLAGS) $(OMPFLAGS) $(FDPSFLAGS) $(MT_FLAGS) $(DEBFLAGS) -o $@ $< $(SE_OBJS) $(OBJS) $(CXXLIBS) $(RANDLIBS)
 
-build/@PROG_NAME@.format.transfer: format_transfer.cxx $(SE_OBJS) |build
-	$(CXX) $(PETAR_INCLUDE) $(OPTFLAGS) $(CXXFLAGS) $(OMPLINKFLAGS) $(MT_FLAGS) -o $@ $< $(SE_OBJS) $(CXXLIBS)
+build/@PROG_NAME@.format.transfer: format_transfer.cxx $(SE_OBJS) $(RANDFILES) |build
+	$(CXX) $(PETAR_INCLUDE) $(OPTFLAGS) $(CXXFLAGS) $(OMPLINKFLAGS) $(MT_FLAGS) -o $@ $< $(SE_OBJS) $(CXXLIBS) $(RANDLIBS)
 
 build/@PROG_NAME@.hard.debug: hard_debug.cxx $(HARD_SRC) $(LIBFILES) $(RANDFILES) $(SE_OBJS) $(SDAR_SRC) src/build_info.hpp |build
 	$(CXX) $(PETAR_INCLUDE) $(DEBUG_OPT_FLAGS) $(CXXFLAGS) $(OMPFLAGS) $(MT_FLAGS) $(HARD_DEBFLAGS) -D STABLE_CHECK_DEBUG -o $@ $< $(SE_OBJS) $(CXXLIBS) $(RANDLIBS)
