@@ -727,6 +727,14 @@ comparisons, sorted-cck assumptions, ds-floor landing kills — moved to
 
 **Prevention rule**: 条件式指令（"如果 X 则 Y"）中 X 为假时，唯一合法输出是汇报核实结果 + 选项（实现 / 留 open / 其他），等待选择；"按规则归档"只覆盖已完成的调查结论，不覆盖调查中暴露的新实现缺口。同类泛化：任何"先调查"任务的中途发现若改变任务性质（调查→改码、验证→修复），性质变化本身需要确认。
 
+### 2026-12-17: 自动委派由主 agent 规则触发——入口选 PeTar Developer；输出契约并入现有 agent
+
+**Mistake**: 配置了三个 custom agent 后，用户每次仍要手动切换/调用各 agent，怀疑应再配"研究/执行/Review"三个通用子 agent 才能自动串联。
+
+**Root cause**: VS Code custom agent 只有两种进入方式——picker 手动选择，或父 agent 通过 `agent` 工具按 `description` 委派（官方文档："Delegation is optional"）；默认 agent 不会自动切到 custom agent，PeTar Developer 的 Delegation Threshold 只有在其正文被加载时才生效。现有阈值还有意把"表达已有上下文"的任务留在主会话（2026-09-12 教训），不会每个任务都 fan-out。另：Local 默认禁用嵌套 subagent（`chat.subagents.allowInvocationsFromSubagents`），默认 agent → Developer → Engineer 的链路本就不通。
+
+**Prevention rule**: ① 会话入口固定为 PeTar Developer（选中后保持到切换），不在各 agent 间手动切换；需要委派时由 conductor 自己用 `agent` 工具发起，不要求用户手动调用；② 维持"长任务/大改动才委派"策略，用具体触发条件写清（> ~2 条命令或预计 > ~1 min、任何仿真运行、回归矩阵 → Simulation Engineer；多文件/物理数值/CLI/工作流改动 → Reviewer）；③ 研究/执行/Review 的输出模板作为输出契约并入现有 agent，不新增通用角色 agent（与 2026-09-12 的 9→3 合并一致）；④ Local frontmatter 用 `agents:` 显式列出允许的子 agent（Local-only，迁移 Copilot 时移除）。
+
 ---
 
 ## Configuration Hygiene
@@ -1485,3 +1493,11 @@ comparisons, sorted-cck assumptions, ds-floor landing kills — moved to
 **Root cause**: ① 成员 writeAscii 违反约定(换行只由记录最外层写者发出——soft_ptcl 的 n_ngb、io.hpp 的单行 header 是合法末尾);② fscanf 的空白容忍让缺陷在 C++ 生态内不可见,只在外部读取器爆炸;③ ASCII 输出路径无测试覆盖。
 
 **Prevention rule**: ① 成员类 writeAscii 一律以空格结尾,不得带 `\n`;新增成员的 writeAscii 后跑一次 `awk '{print NF}' file | sort -u`(单列数=均匀记录);② 输出格式类缺陷要用**非自有读取器**验证(python/loadtxt),自带 fscanf 读得通不代表格式自洽;③ 求解器每个输出格式的每种 data_format 分支至少被一条测试真实走过——format.matrix 现在每 case 覆盖 binary/ascii 快照 × npy/ascii 产物。
+
+### 2026-12-17: 模型目录改名后 frontmatter pin 静默失效——先用无效名探测目录，再按精确字符串重钉
+
+**Mistake**: 三个 agent 的 frontmatter pin（`GLM-5.3 (ZhiPu AI (Coding Plan)) (unify-chat-provider)`、`DeepSeek-V4.1-Flash (unify-chat-provider)`）已不在当前模型目录中；目录现为 `GLM-5.4 (CodingPlan) (gcmp.zhipu)`、`GLM-5.3 (CodingPlan) (gcmp.zhipu)`、`GLM-5.3-Flash (CodingPlan) (gcmp.zhipu)`、`DeepSeek V4.1 Flash (unify-chat-provider)`。pin 名失效静默回退到继承，导致模型分层（conductor/reviewer 强档、engineer Flash 档）实际未生效。
+
+**Root cause**: 模型目录的命名/路由随 provider 与订阅变化；委派 `model` 参数失效会响亮报错并附目录，而 frontmatter pin 失效静默回退，没有告警；上一次探测（2026-09-17）之后目录已改名。
+
+**Prevention rule**: 每次模型/订阅/provider 变更或调整 agent 模型配置前，先用一个无效 `model` 参数探测当前目录，按目录精确字符串重钉（pin 用数组写首选+回退，首选不可用时自动用下一个）；重钉后核对字符串逐字匹配目录；不要在 doctrine 正文复述具体模型名（单一权威在 frontmatter pin）。

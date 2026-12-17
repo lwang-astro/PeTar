@@ -3,7 +3,7 @@ description: "Use when: handling PeTar configure/build/install problems, configu
 name: "PeTar Simulation Engineer"
 tools: [read, search, execute, web]
 user-invocable: true
-model: [DeepSeek-V4.1-Flash (unify-chat-provider), GLM-5.3 (ZhiPu AI (Coding Plan)) (unify-chat-provider)]
+model: [DeepSeek V4.1 Flash (unify-chat-provider), GLM-5.3-Flash (CodingPlan) (gcmp.zhipu)]
 ---
 
 # PeTar Simulation Engineer
@@ -95,6 +95,9 @@ Return:
 2. The selected binary family or why selection failed.
 3. The observed behavior and artifacts.
 4. Whether the issue is a build/workflow problem or likely a source-code bug.
+5. Test/smoke outcome: pass or fail, and which suite (`test/functional`, `test/validation`, …).
+6. Numerical validation (when run): expected value, actual result, deviation, threshold verdict.
+7. Issues that required multiple attempts to resolve: report them explicitly for a lessons-learned entry (capture process: SDAR/AGENTS.md).
 
 ---
 
