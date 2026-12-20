@@ -1776,7 +1776,7 @@ public:
         rscale = _input.rscale.value;
         mscale = _input.mscale.value;
         vscale = _input.vscale.value;
-        gw_kick.vscale = vscale;
+        gw_kick.setUnitScales(tscale, rscale, mscale, vscale);
 
         // Set parameters which depend on the metallicity 
         z = _input.z.value;
@@ -2215,17 +2215,18 @@ public:
                 }
 
                 // ensure mass ratio < 1, swap if necessary
-                q = m1_pre/m2_pre;
+                q = m2_pre/m1_pre; // BH 1 = the more massive hole, q = m2/m1 <= 1 as in the remnant fits
                 if (q>1) {
                     q = 1/q;
                     chi1_pre.swap(chi2_pre);
                     std::swap(m1_pre, m2_pre);
+                    for (int i=0;i<3;i++) pos_red[i] = -pos_red[i]; // e1 keeps pointing from BH 1 (heavier) to BH 2
                 }
 
                 // calculate kick properties
                 gw_kick.calcKickVel(vkick_gw, chi1_pre.data(), chi2_pre.data(), _am, pos_red, q);
                 gw_kick.calcFinalMass(mf_ratio, chi1_pre.data(), chi2_pre.data(), _am, pos_red, q);
-                gw_kick.calcFinalSpin(chif_vec, chi1_pre.data(), chi2_pre.data(), _am, pos_red, q);
+                gw_kick.calcFinalSpin(chif_vec, chi1_pre.data(), chi2_pre.data(), _am, pos_red, q, m1_pre, m2_pre);
                 assert(std::isfinite(mf_ratio) && std::isfinite(vkick_gw[0]) && std::isfinite(vkick_gw[1]) && std::isfinite(vkick_gw[2]));
 
                 if ( mt[0] ==0.0) {
@@ -2425,17 +2426,18 @@ public:
                     }
                 }
                 // ensure mass ratio < 1, swap if necessary
-                q = m1_pre/m2_pre;
+                q = m2_pre/m1_pre; // BH 1 = the more massive hole, q = m2/m1 <= 1 as in the remnant fits
                 if (q>1) {
                     q = 1/q;
                     chi1_pre.swap(chi2_pre);
                     std::swap(m1_pre, m2_pre);
+                    for (int i=0;i<3;i++) pos_red[i] = -pos_red[i]; // e1 keeps pointing from BH 1 (heavier) to BH 2
                 }   
             
                 // calculate kick properties                    
                 gw_kick.calcKickVel(vkick_gw, chi1_pre.data(), chi2_pre.data(), _am, pos_red, q);
                 gw_kick.calcFinalMass(mf_ratio, chi1_pre.data(), chi2_pre.data(), _am, pos_red, q);
-                gw_kick.calcFinalSpin(chif_vec, chi1_pre.data(), chi2_pre.data(), _am, pos_red, q);
+                gw_kick.calcFinalSpin(chif_vec, chi1_pre.data(), chi2_pre.data(), _am, pos_red, q, m1_pre, m2_pre);
             
                 if ( mt[0] ==0.0) {
                     _star2.mt= mt[1]*mf_ratio;

@@ -1,6 +1,7 @@
 **experiment update referring to master**
 
 **WARNING (affects existing results)**: default runs with versions 1624e–1857e carry the tidal-tensor c.m.-force double-subtraction bug in the KDKDK4 gradient pass (present since KDKDK4 became the default, entry 66; fixed in 1858e, entries 122–123): binary orbital evolution is systematically corrupted (inner-binary eccentricity errors up to ~140x). Re-run binary-sensitive results with >= 1858e and do not compare binary statistics across this window.
+**WARNING (affects existing results)**: BSE/SEVN GW-merger events in versions 1325e-1876e (1) feed the remnant fits with the lighter black hole as BH 1 (mass-ratio swap reversed), so for unequal masses the final mass, the final-spin magnitude and the kick magnitude are wrong (equal masses are unaffected), and (2) transform the kick and the remnant spin back from the orbital frame with E instead of E^T, rotating their **directions** (magnitudes preserved); remnant spin directions additionally carried a random azimuth, and (3) divide the GW kick by vscale twice (magnitude 1/vscale since 1600e; direction reversed in 1342e-1451e). Fixed in 1878e (entries 142-145); do not use GW remnant masses, spins or kicks from that window.
 
 1. (1172) Add external perturbation forces during hard integration via the `--with-external-hard` configure option. [major]
 2. (1173) Add a parallel random number generator library and save the random seeds into a file for each snapshot with a filename suffix `.randseeds`. Use cpu time as the initial seed if not given manually. [major]
@@ -143,6 +144,10 @@
 139. (1875e) Fix CLI parsing: -s was misparsed as --spin-1d in petar.data.process (string membership test); same fix in all tools.
 140. (1875e) Fix DSM ASCII snapshots: a stray newline in the star-member writer split every particle across two lines.
 141. (1876e) Fix stellar-clock desync: re-anchor tphys to time_record after each stellar evolution (dyn-merge tphys assertion abort). [major]
+142. (1878e) Fix GW kick and remnant spin rotated in non-canonical orbital frames (inverse applied E, not E^T; issue #87). [major]
+143. (1878e) Change remnant spin direction to J=L+S1+S2 at the merger separation, as precession.remnantspindirection (was unit-weight J).
+144. (1878e) Fix GW remnant fits fed the lighter BH as BH 1 (swap reversed): wrong final mass, spin and kick for unequal masses. [major]
+145. (1878e) Fix GW kick divided by vscale twice (magnitude 1/vscale since 1600e; direction reversed in 1342e-1451e). [major]
 
 **Existing issues (consolidated, live list — historical sections below no longer repeat their issues)**
 
