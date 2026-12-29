@@ -84,6 +84,11 @@ public:
 #ifdef AR_G_FUNC
     IOParams<PS::S64> ar_g_func;
 #endif
+#if defined(AR_G_FUNC) && defined(AR_G_FUNC_BTLOGH)
+    IOParams<PS::F64> group_switch_tide_sb;
+    IOParams<PS::F64> group_switch_tide_bb;
+    IOParams<PS::F64> group_switch_tide_slope;
+#endif
     IOParams<PS::F64> reinit_dt_dm_crit;
     IOParams<PS::F64> reinit_dt_de_crit;
     IOParams<PS::S64> n_neighbor_max;
@@ -154,6 +159,11 @@ public:
                     sd_factor    (input_par_store, 1e-4,     "ar-slowdown-factor", "Slowdown perturbation criterion"),
 #ifdef AR_G_FUNC
                     ar_g_func    (input_par_store, 1,        "ar-g-func", "SDAR g-function (time transformation) method; 0: standard LogH; 1: BTLogH"),
+#endif
+#if defined(AR_G_FUNC) && defined(AR_G_FUNC_BTLOGH)
+                    group_switch_tide_sb (input_par_store, 3.0e-7, "group-switch-tide-sb",  "tide boundary for single-binary structures; also the root-rule boundary (any candidate type); defaulted value calibrated at ar-ds-scale = 1"),
+                    group_switch_tide_bb (input_par_store, 1.0e-6, "group-switch-tide-bb",  "tide boundary for binary-binary and higher-order structures; defaulted value calibrated at ar-ds-scale = 1; with the paper's block-step convention use 1.6e-3"),
+                    group_switch_tide_slope (input_par_store, 4.0, "group-switch-tide-slope", "log-log slope of the tide boundary vs the AR substep number; the runtime boundary = value * ar-ds-scale^slope; compensates the BTLogH error vs substep number"),
 #endif
                     reinit_dt_dm_crit(input_par_store, 1e-4, "hermite-dm-crit", "Mass change rate criterion for reinitializing hermite time step"),
                     reinit_dt_de_crit(input_par_store, 1e-4, "hermite-de-crit", "Ekin change rate criterion for reinitializing hermite time step"),
@@ -227,6 +237,11 @@ public:
             {sd_factor.key,              required_argument, &hard_flag, 15},
 #ifdef AR_G_FUNC
             {ar_g_func.key,               required_argument, &hard_flag, 37},
+#endif
+#if defined(AR_G_FUNC) && defined(AR_G_FUNC_BTLOGH)
+            {group_switch_tide_sb.key,    required_argument, &hard_flag, 38},
+            {group_switch_tide_bb.key,    required_argument, &hard_flag, 39},
+            {group_switch_tide_slope.key, required_argument, &hard_flag, 40},
 #endif
             {sym_order_ar.key,           required_argument, &hard_flag, 31},
             {ds_scale_ar.key,            required_argument, &hard_flag, 32},
@@ -393,6 +408,26 @@ public:
                         if(print_flag) ar_g_func.print(std::cout);
                         opt_used += 2;
                         assert(ar_g_func.value==0 || ar_g_func.value==1);
+                        break;
+#endif
+#if defined(AR_G_FUNC) && defined(AR_G_FUNC_BTLOGH)
+                    case 38:
+                        group_switch_tide_sb.value = atof(optarg);
+                        if(print_flag) group_switch_tide_sb.print(std::cout);
+                        opt_used += 2;
+                        assert(group_switch_tide_sb.value>0.0);
+                        break;
+                    case 39:
+                        group_switch_tide_bb.value = atof(optarg);
+                        if(print_flag) group_switch_tide_bb.print(std::cout);
+                        opt_used += 2;
+                        assert(group_switch_tide_bb.value>0.0);
+                        break;
+                    case 40:
+                        group_switch_tide_slope.value = atof(optarg);
+                        if(print_flag) group_switch_tide_slope.print(std::cout);
+                        opt_used += 2;
+                        assert(group_switch_tide_slope.value>=0.0);
                         break;
 #endif
                     case 31:
@@ -775,6 +810,11 @@ public:
         h4_manager.reinitialize_step_dm_criterion = _input.reinit_dt_dm_crit.value;
         h4_manager.reinitialize_step_de_criterion = _input.reinit_dt_de_crit.value;
         h4_manager.n_neighbor_max = _input.n_neighbor_max.value;
+#if defined(AR_G_FUNC) && defined(AR_G_FUNC_BTLOGH)
+        h4_manager.group_switch_tide_sb = _input.group_switch_tide_sb.value;
+        h4_manager.group_switch_tide_bb = _input.group_switch_tide_bb.value;
+        h4_manager.group_switch_tide_slope = _input.group_switch_tide_slope.value;
+#endif
 
         ar_manager.step.initialSymplecticCofficients(_input.sym_order_ar.value);
         ar_manager.slowdown_timescale_max = _input.dt_max_hermite.value*n_step_per_orbit;
