@@ -89,6 +89,11 @@ public:
     IOParams<PS::F64> group_switch_tide_bb;
     IOParams<PS::F64> group_switch_tide_slope;
 #endif
+#ifdef AR_ECC_AUTO_STEP
+    IOParams<PS::S64> ecc_auto_step;
+    IOParams<PS::F64> ecc_auto_step_e;
+    IOParams<PS::F64> ecc_auto_step_de;
+#endif
     IOParams<PS::F64> reinit_dt_dm_crit;
     IOParams<PS::F64> reinit_dt_de_crit;
     IOParams<PS::S64> n_neighbor_max;
@@ -164,6 +169,11 @@ public:
                     group_switch_tide_sb (input_par_store, 3.0e-7, "group-switch-tide-sb",  "tide boundary for single-binary structures; also the root-rule boundary (any candidate type); defaulted value calibrated at ar-ds-scale = 1"),
                     group_switch_tide_bb (input_par_store, 1.0e-6, "group-switch-tide-bb",  "tide boundary for binary-binary and higher-order structures; defaulted value calibrated at ar-ds-scale = 1; with the paper's block-step convention use 1.6e-3"),
                     group_switch_tide_slope (input_par_store, 4.0, "group-switch-tide-slope", "log-log slope of the tide boundary vs the AR substep number; the runtime boundary = value * ar-ds-scale^slope; compensates the BTLogH error vs substep number"),
+#endif
+#ifdef AR_ECC_AUTO_STEP
+                    ecc_auto_step      (input_par_store, 0,    "btlogh-ecc-auto-step",    "pericenter step subdivision factor; steps that span a leaf pericenter corridor are split; 0 or 1: off; > 1: number of substeps", "requires --ar-g-func 1"),
+                    ecc_auto_step_e    (input_par_store, 0.99, "btlogh-ecc-auto-step-e",  "ecc-auto-step leaf eccentricity threshold; only leaf orbits with eccentricity above it are gated"),
+                    ecc_auto_step_de   (input_par_store, 0.3,  "btlogh-ecc-auto-step-de", "ecc-auto-step corridor half-width; in eccentric anomaly, radians"),
 #endif
                     reinit_dt_dm_crit(input_par_store, 1e-4, "hermite-dm-crit", "Mass change rate criterion for reinitializing hermite time step"),
                     reinit_dt_de_crit(input_par_store, 1e-4, "hermite-de-crit", "Ekin change rate criterion for reinitializing hermite time step"),
@@ -242,6 +252,11 @@ public:
             {group_switch_tide_sb.key,    required_argument, &hard_flag, 38},
             {group_switch_tide_bb.key,    required_argument, &hard_flag, 39},
             {group_switch_tide_slope.key, required_argument, &hard_flag, 40},
+#endif
+#ifdef AR_ECC_AUTO_STEP
+            {ecc_auto_step.key,           required_argument, &hard_flag, 41},
+            {ecc_auto_step_e.key,         required_argument, &hard_flag, 42},
+            {ecc_auto_step_de.key,        required_argument, &hard_flag, 43},
 #endif
             {sym_order_ar.key,           required_argument, &hard_flag, 31},
             {ds_scale_ar.key,            required_argument, &hard_flag, 32},
@@ -428,6 +443,26 @@ public:
                         if(print_flag) group_switch_tide_slope.print(std::cout);
                         opt_used += 2;
                         assert(group_switch_tide_slope.value>=0.0);
+                        break;
+#endif
+#ifdef AR_ECC_AUTO_STEP
+                    case 41:
+                        ecc_auto_step.value = atoi(optarg);
+                        if(print_flag) ecc_auto_step.print(std::cout);
+                        opt_used += 2;
+                        assert(ecc_auto_step.value>=0);
+                        break;
+                    case 42:
+                        ecc_auto_step_e.value = atof(optarg);
+                        if(print_flag) ecc_auto_step_e.print(std::cout);
+                        opt_used += 2;
+                        assert(ecc_auto_step_e.value>=0.0 && ecc_auto_step_e.value<1.0);
+                        break;
+                    case 43:
+                        ecc_auto_step_de.value = atof(optarg);
+                        if(print_flag) ecc_auto_step_de.print(std::cout);
+                        opt_used += 2;
+                        assert(ecc_auto_step_de.value>0.0 && ecc_auto_step_de.value<3.14159265);
                         break;
 #endif
                     case 31:
@@ -825,6 +860,18 @@ public:
         ar_manager.ds_scale = _input.ds_scale_ar.value;
 #ifdef AR_G_FUNC
         ar_manager.g_func = _input.ar_g_func.value;
+#endif
+#ifdef AR_ECC_AUTO_STEP
+        // ecc-auto-step (default off); designed and validated for the BTLogH product g only
+        ar_manager.ecc_auto_step = _input.ecc_auto_step.value>1 ? _input.ecc_auto_step.value : 1;
+        ar_manager.ecc_auto_step_e = _input.ecc_auto_step_e.value;
+        ar_manager.ecc_auto_step_de = _input.ecc_auto_step_de.value;
+#ifdef AR_G_FUNC
+        if (ar_manager.ecc_auto_step>1 && _input.ar_g_func.value!=1) {
+            std::cerr<<"Error: --ecc-auto-step >1 requires --ar-g-func 1 (BTLogH): the method is designed and validated for the BTLogH product g only.\n";
+            abort();
+        }
+#endif
 #endif
 #ifdef SLOWDOWN_MASSRATIO
         ar_manager.slowdown_mass_ref = _mass_average;

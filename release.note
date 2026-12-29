@@ -144,6 +144,7 @@
 140. (1875e) Fix DSM ASCII snapshots: a stray newline in the star-member writer split every particle across two lines.
 141. (1876e) Fix stellar-clock desync: re-anchor tphys to time_record after each stellar evolution (dyn-merge tphys assertion abort). [major]
 142. (1878e) Add --group-switch-tide-sb/bb/slope to the hard-layer CLI; the SDAR tide criterion is tunable in petar (was fixed at library defaults)
+143. (1879e) Add --btlogh-ecc-auto-step/-e/-de (BTLogH pericenter step subdivision, default off) to the hard-layer CLI
 
 **Existing issues (consolidated, live list — historical sections below no longer repeat their issues)**
 
