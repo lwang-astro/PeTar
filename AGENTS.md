@@ -39,6 +39,8 @@ This file is the root entry point for agents working in this repository. Keep it
 - Keep restart/resume workflows separate from fresh IC generation.
 - Simulation execution rules (binary selection via `petar.select`, option validation, unit consistency) live in SKILL.md — do not restate or second-guess them here.
 - Do not add undocumented configure or runtime options without checking repository docs and `-h` output.
+- Code style and option help text (the `;` line-break convention; no dates or change narrative): match the
+  surrounding code — rules and the one-line `-h` check are in [SDAR/AGENTS.md](../SDAR/AGENTS.md) → "Key Conventions".
 - Never commit or push autonomously: every commit needs explicit user confirmation for that specific change first — reporting finished work is not authorization.
 - Bump `VERSION` in every commit: `(cd tools && bash get_version.sh)` and stage
   `VERSION` — the script preserves the `e` experiment suffix automatically.

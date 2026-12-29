@@ -30,7 +30,7 @@ Every change to a customization file is judged against these four goals:
 | PeTar development rules (build, configure, `src/`, `tools/`, `test/`) | `AGENTS.md` + `.github/agents/*.md` |
 | Reference detail (flag tables, class APIs, per-scenario templates, measured benchmarks) | `.github/skills/…/assets/*.md` (on demand only) |
 | Where each former detail went | `SKILL_CONTENT_INDEX.md` (`Layering Contract` + coverage map) |
-| Incident records and prevention rules | `assets/lessons-learned.md` (never in the read path) |
+| Incident records and prevention rules | `assets/lessons-learned.md` (not in the read path; a rule that must steer routine writing is promoted at once — `../SDAR/AGENTS.md` → Lessons-Learned Capture) |
 | SDAR internals and shared processes | `../SDAR/AGENTS.md` |
 
 Rules about maintaining the customization files themselves belong **here** — never in `SKILL.md` or an agent definition.

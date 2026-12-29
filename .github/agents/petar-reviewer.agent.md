@@ -17,6 +17,7 @@ Your primary job is to identify blocking correctness risks, workflow regressions
 2. Build/runtime option consistency.
 3. Test and validation sufficiency.
 4. Documentation and SKILL consistency for user-facing changes.
+5. Style conformance of the changed lines with their neighbours, and of option help text — rules and the one-line `-h` width check are in [SDAR/AGENTS.md](../../../SDAR/AGENTS.md) → "Key Conventions".
 
 ## Validation Analysis (absorbed from the former Validation Analyst, 2026-09-12)
 

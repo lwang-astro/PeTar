@@ -134,11 +134,21 @@ Periodically reviewed → verified entries are elevated to `SKILL.md` as hard ru
 
 **Prevention rule**: `--with-sdar-prefix`（或任何换 include 源）后必须强制重建目标（`rm build/<target>` 或 `make clean` 再装），并用**内容证据**验证换源生效：`grep -m1 '<target>.cxx' <build-log> | tr ' ' '\n' | grep <prefix>` 看编译行 `-I`，`strings <binary> | grep <旧源特征串>` 应为空；横幅只作参考不作判据。
 
+### 2026-12-18: PeTar 粒子的 `pos` 是 `F64vec`——SDAR 头文件改动后先做 PeTar 只编译构建
+
+**Pointer**: 规则与经过在 SDAR lessons 2026-12-18 条（`SDAR/.github/skills/sdar-fewbody-integration/assets/lessons-learned.md`）：SDAR 控制器改动里的 `const Float* xi = particles[i].pos;` 在 PeTar 里不编译；`SDAR/src/` 有改动就在报告前跑一次只编译构建（`make -C PeTar -j16`，不 install、不 select）。同日 SDAR 的 AR 步长控制器加了能量监视的舍入地板（`SDAR/docs/ar-controller-roundoff-floor_notes.md`）：PeTar 侧只做了编译检查，没有做数值验证。
+
 ---
 
 ## Binary Selection
 
-*(No entries yet)*
+### 2026-12-29: 新选项只进了被重建的家族——战役前先核对所选二进制的 -h 里确有要用的选项
+
+**Mistake**: tide/ecc 选项迁移（4823e37/af47eab）后，`petar.select` 按可选旗标推荐的标准家族二进制（2026-11-06 构建）**不含**新选项；星团战役若直接采用会静默退化为库默认值（边界 3e-6 不可控）。工程师在开跑前用 `-h` 核对选项存在，改选当日重建的 `.dsm` 家族后才继续。
+
+**Root cause**: 选项按家族编译——只重建了一个家族时其它家族静默落后；banner 的版本串是 configure 时刻的（更陈旧，显示 1875e/485e），不能作为"二进制是否含新代码"的判断依据；`petar.select` 的推荐只看旗标匹配，不看构建新旧。
+
+**Prevention rule**: 改硬层代码/加选项后多家族共存时，要么全部重建，要么战役前对所选二进制跑 `-h | grep <option-key>` 确认选项在；二进制新旧以嵌入串/对应 commit 为准，不以 banner 为准。
 
 ---
 
@@ -1501,3 +1511,11 @@ comparisons, sorted-cck assumptions, ds-floor landing kills — moved to
 **Root cause**: 模型目录的命名/路由随 provider 与订阅变化；委派 `model` 参数失效会响亮报错并附目录，而 frontmatter pin 失效静默回退，没有告警；上一次探测（2026-09-17）之后目录已改名。
 
 **Prevention rule**: 每次模型/订阅/provider 变更或调整 agent 模型配置前，先用一个无效 `model` 参数探测当前目录，按目录精确字符串重钉（pin 用数组写首选+回退，首选不可用时自动用下一个）；重钉后核对字符串逐字匹配目录；不要在 doctrine 正文复述具体模型名（单一权威在 frontmatter pin）。
+
+### 2026-12-26: 写入时才生效的规则不能只留在 lessons——四天内同类重犯，12-21 的注释日期规则在 12-25 的 help 文本上重演
+
+**Mistake**: SDAR lessons 2026-12-21 条的 Prevention ③ 已写明“新增成员照抄所在类既有写法……注释只写机制、不写版本号和修改日期”；四天后（12-25 `cd7b674`、12-26 `d0fa52d`）同一类问题在 IOParams help 文本上重犯：日期 `2026-12-25`、扫描代号、补丁叙事写进 `--group-switch-tide-bb`，并伴随 `;` 误作句内标点、help 行 142～166 列（见 SDAR lessons Documentation & Units 2026-12-26 条）。用户指出“当前写代码的规范还是太随意”。
+
+**Root cause**: ① 该规则只存在于 lessons 文件（837 行）里，而 lessons 按设计不在读取路径上——编辑代码时没有任何常载文本提示它；② 它藏在一个标题讲“清理诊断代码”的条目的第③小点里，按标题 grep 索引也找不到；③ 没有任何检查点（作者自查或 Reviewer 清单）覆盖风格，规则全凭模型自觉；④ 既有 agent 规则只有文档风格（编辑 SKILL.md 或用户文档时保留原风格），代码风格是空白。
+
+**Prevention rule**: ① 判形：预防规则若约束的是“每次写代码/注释/help 时怎么做”（而非“诊断某个 bug 的方法”），必须在记录 lesson 的同一次改动里升级到常载层——仓库 `AGENTS.md` 的约定节（PeTar+SDAR 共享的下放到 SDAR，PeTar 留指针），并在作者 agent（完成前自查 `git diff`）与 Reviewer 清单各钉一跳直达指针；只留在 lessons 里等于没有规则。capture 流程第 4 步已加“立即升级”分支。② lesson 里独立的次级规则要有自己的标题条目，不能寄生在主题无关的条目下。③ 规则配一条可执行的检查（本例 `<binary> -h | awk 'length > 100 && (/^ *--?[a-zA-Z]/ || /^ {30}/)'`），比“力求简洁”这类形容词更可能被执行。

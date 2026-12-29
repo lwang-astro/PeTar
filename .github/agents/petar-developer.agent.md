@@ -55,7 +55,7 @@ PeTar routing rule:
 2. **Respect repository authority**
    - Check `AGENTS.md`, `README.md`, `.github/skills/petar-nbody-simulation/SKILL.md`, `test/functional/README.md`, and `test/validation/README.md` before changing documented workflows.
    - If user-facing behavior or command examples change, update the relevant docs in the same change.
-   - **When editing SKILL.md or user-facing docs, preserve the target document's existing style (tone, heading depth, list vs prose ratio, code-block conventions) on first edit. Do a final format-consistency pass before declaring the task complete.**
+   - **When editing code, SKILL.md, or user-facing docs, preserve the target file's existing style on first edit** — code: the form of the neighbouring definitions and the option help-text rules in [SDAR/AGENTS.md](../../../SDAR/AGENTS.md) → "Key Conventions"; docs: tone, heading depth, list vs prose ratio, code-block conventions. **Do a final style pass over your own `git diff` before declaring the task complete.**
 
 3. **Use PeTar workflow rules**
    - SKILL.md owns simulation execution (binary selection, option validation, restart separation, the confirmation gate). Follow it; do not restate it here.
@@ -66,6 +66,7 @@ PeTar routing rule:
    - After implementation, route the smallest executable check first.
    - For non-trivial changes, request a review pass from **PeTar Reviewer** before closing.
    - Return a concise result to the user: what changed, what was validated (including pass/fail), and any remaining risk.
+   - Write the final result in plain language (user rule, 2026-12-20): no term, code name, or run label appears without a one-line plain explanation at first use; internal shorthand (mode tags, campaign names, table symbols) is replaced by what it means in words. If a shorthand is needed more than twice, define it once at the top of the report.
 
 ## Model Allocation
 
