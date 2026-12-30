@@ -1519,3 +1519,21 @@ comparisons, sorted-cck assumptions, ds-floor landing kills — moved to
 **Root cause**: ① 该规则只存在于 lessons 文件（837 行）里，而 lessons 按设计不在读取路径上——编辑代码时没有任何常载文本提示它；② 它藏在一个标题讲“清理诊断代码”的条目的第③小点里，按标题 grep 索引也找不到；③ 没有任何检查点（作者自查或 Reviewer 清单）覆盖风格，规则全凭模型自觉；④ 既有 agent 规则只有文档风格（编辑 SKILL.md 或用户文档时保留原风格），代码风格是空白。
 
 **Prevention rule**: ① 判形：预防规则若约束的是“每次写代码/注释/help 时怎么做”（而非“诊断某个 bug 的方法”），必须在记录 lesson 的同一次改动里升级到常载层——仓库 `AGENTS.md` 的约定节（PeTar+SDAR 共享的下放到 SDAR，PeTar 留指针），并在作者 agent（完成前自查 `git diff`）与 Reviewer 清单各钉一跳直达指针；只留在 lessons 里等于没有规则。capture 流程第 4 步已加“立即升级”分支。② lesson 里独立的次级规则要有自己的标题条目，不能寄生在主题无关的条目下。③ 规则配一条可执行的检查（本例 `<binary> -h | awk 'length > 100 && (/^ *--?[a-zA-Z]/ || /^ {30}/)'`），比“力求简洁”这类形容词更可能被执行。
+
+---
+
+### 2026-12-30: 【T3 管线对陈旧工作目录累加事件文件——break 普查 1651 vs 干净目录 113；能量检查不受影响，普查数字先查目录是否干净】
+
+**Mistake**: item-3 go/no-go 用现成 `--pipeline t3` 跑 T3，能量指标 10/10 PASS 但普查严重超报（首次运行外 14 / 间 1664 / **break 1651**，状态行数异常），与 README 记录的 ~110/113 不符。
+
+**Root cause**: `test/validation` 的 T3 场景只 `mkdir -p test/out/work/t3`（不清理），且 `-a 0` 不截断 group/status 事件文件——每次运行都在追加；`test/out/work/t3` 在首跑前已有 13 页早期战役的陈旧状态文件。能量检查解析的是本次运行的 stdout 行，所以不受影响。
+
+**Prevention rule**: 跑 T3 普查前清空 `test/out/work/t3`（或复制场景指向全新目录——本次 `t3_clean_workdir.json` 做法，干净目录 10/10、break 113）；break/between-form 计数远超 README 文档值时，先怀疑陈旧工作目录而不是回归（管线加清理是待办小修）。
+
+### 2026-12-30: 【AR 群内力不含 `eps_sq`——软化 `--soft-eps` ≥ 1e-4 即触发 `Hard energy significant` 与能量误差 ∝ eps²，与 changeover 单极核无关】
+
+**Mistake**: S5 单极 changeover 的“软化开/关”A/B 在 eps = 1e-6 过关（动量漂移 3.65e-9，能量 2.4e-6），但更大的软化无法干净通过：eps 1e-4 → 能量 1.0e-2 + 273 条警告 + 2 个 dump；eps 1e-3 → 1.98 + 327 条。差点被记成 S5 核的问题。
+
+**Root cause**: `src/ar_interaction.hpp` 的 `calcInnerAccPotAndGTKickInvTwo` / `calcInnerAccPotAndGTKickInv` 不使用 `eps_sq`（`HardManager` 已把它传给 `ar_manager.interaction`），而 Hermite hard 相互作用与输出的成对能量审计都用 `eps_sq`——软化运行时群内力未软化，与审计基线不一致。普通 T3 双星（无群-单星核）eps 1e-4 同样 1.5e-3 + 15 条警告，证明是既有的通用 AR 群/软化不一致；eps 1e-5 时误差 1e-4 **无警告**（静默）。
+
+**Prevention rule**: ① 带软化且有 AR 群的运行，预期能量误差 ~eps² 量级来自未软化的群内力，验证门限要据此设（分辨率群上“软化开/关”门只在 eps ≤ 1e-6 干净）；② 归因软化相关的能量警告前，先用无群-单星核的普通双星复现，区分通用 AR 问题与新核；③ 修复候选（群内力加 `eps_sq`，或在文档里把软化与 AR 群标为不兼容）待用户裁决。
