@@ -203,7 +203,7 @@ int main(int argc, char** argv){
     bse_manager.initial(bse_io, true);
     rand_manager.initialAll(rand_io, 0);
     rand_manager.printRandSeeds(std::cout);
-    gw_kick.vscale = bse_manager.vscale;
+    gw_kick.setUnitScales(bse_manager.tscale, bse_manager.rscale, bse_manager.mscale, bse_manager.vscale);
     assert(bse_manager.checkParams());
     assert(gw_kick.checkParams());
 

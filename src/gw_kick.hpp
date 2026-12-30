@@ -8,21 +8,41 @@
 #include <random>
 #include <algorithm>  
 #include "../parallel-random/rand.hpp"
+#include "astro_units.hpp"
 
 typedef double Float;
 
 //! Gravitational wave recoil kick calculater
 class GWKick{
 public:    
-    Float vscale;          ///> velocity scale (km/s to pc/Myr)
+    Float tscale;          ///> time scale (NB to Myr)
+    Float rscale;          ///> length scale (NB to Rsun)
+    Float vscale;          ///> velocity scale (NB to km/s)
+    Float mscale;          ///> mass scale (NB to Msun)
+    Float gravitational_constant; ///> gravitational constant derived from the unit scales [NB unit]
 
-    GWKick(): vscale(-1) {}
+    GWKick(): tscale(-1), rscale(-1), vscale(-1), mscale(-1), gravitational_constant(-1) {}
+
+    //! set the unit scales and derive the gravitational constant in NB units
+    /*! G = G_ASTRO * PC_TO_RSUN^3 * mscale * tscale^2 / rscale^3, all in NB units
+     */
+    void setUnitScales(const Float _tscale, const Float _rscale, const Float _mscale, const Float _vscale) {
+        tscale = _tscale;
+        rscale = _rscale;
+        mscale = _mscale;
+        vscale = _vscale;
+        gravitational_constant = G_ASTRO*PC_TO_RSUN*PC_TO_RSUN*PC_TO_RSUN*mscale*tscale*tscale/(rscale*rscale*rscale);
+    }
 
     //! check whether parameters values are correct
     /*! \return true: all correct
      */
     bool checkParams() {
+        assert(tscale>0.0);
+        assert(rscale>0.0);
         assert(vscale>0.0);
+        assert(mscale>0.0);
+        assert(gravitational_constant>0.0);
         return true;
     }        
 
@@ -157,8 +177,8 @@ public:
         std::array<Float, 3> e3 = divide(L, Lm);
         std::array<Float, 3> e2 = cross(e3, e1);
 
-        // Construct matrix E
-        std::array<std::array<Float, 3>, 3> E = { e1, e2, e3 };
+        // Construct matrix E with e1, e2, e3 as columns (the transpose used by calcAxisL): v = v1*e1 + v2*e2 + v3*e3
+        std::array<std::array<Float, 3>, 3> E = { { {e1[0], e2[0], e3[0]}, {e1[1], e2[1], e3[1]}, {e1[2], e2[2], e3[2]} } };
 
         // Multiply matrix E by vector vkick
         std::array<Float, 3> vkick_new = matmul(E, vkick);
@@ -273,7 +293,7 @@ public:
     }
 
     // Function to generate kick velocity of a GW merger with spins
-    /*! @param[out] vkick: kick velocity: [vx, vy, vz]
+    /*! @param[out] vkick: kick velocity [km/s]: [vx, vy, vz]
         @param[in] _Chi1: spin of the primary body
         @param[in] _Chi2: spin of the secondary body
         @param[in] _L: orbital angular momentum
@@ -344,7 +364,7 @@ public:
         else {
             vkick_new = { vm + vperp * std::cos(zeta), vperp * std::sin(zeta), vpar };
         }
-        for (int i = 0; i < 3; i++) vkick[i] = vkick_new[i]/vscale;
+        for (int i = 0; i < 3; i++) vkick[i] = vkick_new[i];
     }
 
     // Function to generate final mass of a GW merger with spins
@@ -422,6 +442,8 @@ public:
         @param[in] _L: orbital angular momentum
         @param[in] _dr: separation vector
         @param[in] q: mass ratio
+        @param[in] m1: mass of the first body [Msun], only used for the spin direction
+        @param[in] m2: mass of the second body [Msun], only used for the spin direction
         @param[in] which: which model to use
         \return the kick spin of the GW merger
         */
@@ -431,6 +453,8 @@ public:
         const Float _L[],
         const Float _dr[],
         const Float& q,
+        const Float& m1,
+        const Float& m2,
         const std::string& which = "HBR16_34corr") {
         
         const std::array<Float, 3> L = {_L[0], _L[1], _L[2]};
@@ -445,7 +469,6 @@ public:
         const std::array<Float, 3> hatL = {0, 0, 1};
 
         Float eta = q * std::pow(1.0 + q, -2);
-        const Float M_pi = 3.14159265358979323846;
 
         Float norms_chi1 = norm(Chi1_new);
         Float norms_chi2 = norm(Chi2_new);
@@ -536,12 +559,15 @@ public:
             std::pow(ell * q, 2)));
         chifin = std::max(0.0,std::min(chifin, 1.0));
 
-        // Calculate direction of spin
-        Float theta_xy = rand_f64() * 2.0 * M_pi;
-        std::array<Float, 3> J = {hatL[0] + Chi1_new[0] + Chi2_new[0], hatL[1] + Chi1_new[1] + Chi2_new[1], hatL[2] + Chi1_new[2] + Chi2_new[2]};
-        Float theta_z = std::acos(dot(J, hatL) / (norm(J) * norm(hatL)));
-
-        std::array<Float, 3> chikick = {chifin * std::sin(theta_z) * std::cos(theta_xy), chifin * std::sin(theta_z) * std::sin(theta_xy), chifin * std::cos(theta_z)};
+        // Direction of the final spin: along J = L + S1 + S2 at the separation dr, as precession.remnantspindirection
+        // (Barausse & Rezzolla 2009, ApJ 704, L40, assumption iii; Hofmann, Barausse & Rezzolla 2016, ApJ 825, L19, Eq. 19).
+        // With M = 1, m1 = 1/(1+q), m2 = q/(1+q): S_i = m_i^2*chi_i, and L = L_newt = eta*sqrt(r/r_g), r_g = GM/c^2,
+        // the Newtonian value for a circular orbit of separation r = |dr| (precession.eval_L)
+        const Float c_nb = SPEED_OF_LIGHT*PCMYR_TO_KMS / vscale; // speed of light [NB unit], as BSEManager::getSpeedOfLight
+        const Float L_newt = eta * std::sqrt(norm(dr) * c_nb * c_nb * mscale / (gravitational_constant * (m1 + m2)));
+        std::array<Float, 3> J = add(add(Chi1_new, multiply(Chi2_new, q * q)), multiply(hatL, (1 + q) * (1 + q) * L_newt));
+        Float Jm = norm(J);
+        std::array<Float, 3> chikick = multiply(Jm > 0.0 ? divide(J, Jm) : hatL, chifin);
         
         std::array<Float,3> chikick_new =  calcInverterAxisL(L, dr, chikick);
         for (int i = 0; i < 3; i++) spin[i] = chikick_new[i];
