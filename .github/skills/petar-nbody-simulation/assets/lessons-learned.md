@@ -1537,3 +1537,51 @@ comparisons, sorted-cck assumptions, ds-floor landing kills — moved to
 **Root cause**: `src/ar_interaction.hpp` 的 `calcInnerAccPotAndGTKickInvTwo` / `calcInnerAccPotAndGTKickInv` 不使用 `eps_sq`（`HardManager` 已把它传给 `ar_manager.interaction`），而 Hermite hard 相互作用与输出的成对能量审计都用 `eps_sq`——软化运行时群内力未软化，与审计基线不一致。普通 T3 双星（无群-单星核）eps 1e-4 同样 1.5e-3 + 15 条警告，证明是既有的通用 AR 群/软化不一致；eps 1e-5 时误差 1e-4 **无警告**（静默）。
 
 **Prevention rule**: ① 带软化且有 AR 群的运行，预期能量误差 ~eps² 量级来自未软化的群内力，验证门限要据此设（分辨率群上“软化开/关”门只在 eps ≤ 1e-6 干净）；② 归因软化相关的能量警告前，先用无群-单星核的普通双星复现，区分通用 AR 问题与新核；③ 修复候选（群内力加 `eps_sq`，或在文档里把软化与 AR 群标为不兼容）待用户裁决。
+
+### 2026-12-30: 【standalone `petar.bse`/`petar.bseEmp` 的单位陷阱——`-b` 表周期列是 [IN] 单位不是天；1885e 前 `-t` 被多乘一次 tscale、semi 多乘一次 rscale、dr 固定为 1 NB 长度使残骸自旋方向随单位制变（已修）】
+
+**Mistake**: 验证 Gitee PR #8（GW kick 修复）时用独立驱动跑 30+20 M☉ BBH，`-b` 表周期写 0.1（意图 0.1 天），输出 `P0[days]=3.6525e+07`（被读成 0.1 Myr），20 Myr 内无并合；au–Msun–yr 单位制下 `-t 20` 只到 20×1e-12 Myr；全 1 单位制（rscale=1 Rsun、vscale=1 km/s，**非自洽**）与 au–yr 单位制下残骸自旋方向不同（kick 大小与质量逐位相同）。
+
+**Root cause**: 驱动把表中的 `period` 直接当 NB 时间传给 `evolveBinary`（`period_days = _period*tscale*myr_to_day`，`-h` 首行标 `unit:IN`，但输出列表头写 `P0[days]`，字段名也叫 period）；`tend = time*tscale` 与 `getTime() = tphys/tscale` 比较，tscale 被平方；驱动先算 Rsun 单位的 `semi`（`*PC_TO_RSUN`），`evolveBinary` 再 `semi_rsun = _semi*rscale`；1883e 起 `calcFinalSpin` 用 `|dr|` 算牛顿轨道角动量 `L_newt = η√(r/r_g)`，驱动固定传 `dr=(1,0,0)`[NB 长度]，1 NB 长度 = 1 Rsun 时 L 可忽略（纯自旋方向）、= 1 au/pc 时 L 主导（自旋沿 +z）。生产路径（`ar_interaction.hpp`）传的是物理 NB 分离矢量，无此问题。
+
+**Prevention rule**: ① 独立驱动 `-b` 表：周期列按**输入时间单位**换算（天 → [IN]：Myr 除 3.6525e8，yr 再除 1e-6）；`-t`/`-d` 同为 [IN] 单位（1885e 前的驱动 `-t` 需给 t_end/tscale²，用旧驱动复现旧结果时注意）；② 1885e 起 kick 大小、残骸质量与自旋**方向**在三个单位制下逐位一致：`calcFinalSpin` 的光速改为 `SPEED_OF_LIGHT*PC_TO_RSUN*tscale/rscale`（与 `gravitational_constant` 同源；原 `c/vscale` 在驱动默认的 Rsun–Myr–km/s 非自洽单位制下把 L_newt 压低 4.5e7 倍，自旋方向偏差 55°/120°）；③ 1885e 已修：`tend=time`、`semi` 以 [IN] 单位传给 `evolveBinary`/`getTimeStepBinary`/`merge`（此前 rscale≠1 时事件记录 semi 放大 rscale 倍）、`dr` 大小取当前 semi（此前固定 1 NB 长度）；④ 驱动固定传 L=(0,0,1)、dr 沿 x，即 E=I——**任何坐标变换类 bug（正向/逆向矩阵、e1 方向、pos_red 翻转）在独立驱动里永远不可见**，验证框架修复必须用非正则系：直接对 header 做 harness（随机 L、dr，校验 calcAxisL∘calcInverterAxisL=I 与两种星序等价）或跑一个轨道面倾斜的 BBH 星团。
+
+### 2026-12-30: 【Gitee PR 本地合并——`refs/pull/N/head` 可直接 fetch；VERSION 取目标分支头 +1 而非 PR 值；自动合并成功的 release.note WARNING 行内含硬编码版本/条目号，必须手改】
+
+**Mistake**: 差点漏改：PR 的 WARNING 行（"…versions 1325e-1876e … Fixed in 1878e (entries 142-145)"）与目标分支无冲突、被 git 自动合并，但目标分支自 PR 基线后已新增 3 条 release.note 条目且 VERSION 已到 1882e——自动合并后文件无冲突标记，数字却全错。
+
+**Root cause**: git 只解决文本冲突，不校验条目编号与版本前缀的一致性；PR 作者按自己的 VERSION/条目号写入 WARNING 指针；网页端合并的历史 PR（"Merge pull request #N"）都保留第一父提交的 VERSION，使 "Fixed in X" 的 X 与无该修复的提交重名。
+
+**Prevention rule**: ① 取 PR 提交不必克隆 fork：`git fetch origin refs/pull/<N>/head:refs/remotes/origin/pr/<N>`，`git merge-base origin/pr/<N> <branch>` 看基线，`git merge-tree --write-tree experiment origin/pr/<N>` 预演冲突；② 合并前 `git diff --stat <merge-base> HEAD -- <PR 触及文件>` 找出"无冲突但被两侧改过”的文件，逐个核对其中的版本号/条目号；③ VERSION 冲突解为目标分支头 +1（保留 `e` 后缀），PR 带的条目按目标分支末条续号并改前缀，WARNING 的版本窗口写到目标分支头、修复指针写到新版本；④ 合并后跑 `python3 tools/release_note_tool.py check`（mode 说明里的 `.pyenv/.../general3.12/bin/python` 在本机不存在，直接用 `python3`）。
+
+### 2026-12-30: 【`petar.GWKick` 读取器声明 30 列、写入器只写 16 列——`.gw_kick` 文件用 `loadtxt` 必报 ValueError；读取器类存在≠能读，资产文档示例未经过真实文件验证】
+
+**Mistake**: Reviewer 对 PR #8 冒烟产物实测 `petar.GWKick().loadtxt(<真实 .gw_kick 文件>)` 报 `ValueError: (16) mismatches (30)`；资产文档示例本身用的是 `BSEKick`（正确），但旧 `GWKick` 类是一个无法读任何文件的死类。
+
+**Root cause**: `tools/analysis/bse.py` `GWKick`（L888）的 keys 列表（vkick 3 矢量、time、m1/m2/mf、r1/r2/rf、semi、ecc、chi1/chi2/chif、am、dr）是设计稿；实际写入器（`src/ar_interaction.hpp` ~L1511 与 `bse_test.cxx`）写的是 `id1 id2 k |v|` + `StarParameter.printColumnAscii`（kw m0 mt r mc rc ospin×3 epoch tphys lum）共 16 列，不写矢量 kick、不写 am/dr。格式从 GW kick 接入起就这样，PR #8 未改动列含义（只修正了 |v| 的单位：旧值多除了一次 vscale）。
+
+**Prevention rule**: ① 读 `.gw_kick`/`.sn_kick` 用 `BSEKick`（16 列）；需要 pre-merger 双星、remnant 与 kick 大小的合并视图用 `GWKick().getKickInfo(type_change, kick)`（1885e）：用 `BSEMerge.getMergeFromTypeChange` 定位并合，pre-merger 取并合事件自身的 init（`getMergeFromTypeChange` 返回的 init 是双星首条记录），remnant 取 kick 记录；vkick 只有大小，am/dr 不在流里；② 新增/修改事件流写入器时，同一改动里用真实产物跑一遍对应读取器（`loadtxt` 严格列匹配）；③ pre-merger 的 3D 自旋不可靠：BSE 的 bpp 记录只写 ospin 标量（见本文件「BSE bpp 记录的 3D 自旋列只有 PeTar 写的 init 记录有效」条）。
+
+### 2026-12-30: 【GW kick 面内/面外约定被疑为 bug——LZ13 Eq. 2 证实代码正确；反射对称性论证忘了自旋是伪矢量，判拟合约定前先查论文定义式】
+
+**Mistake**: Reviewer 与 conductor 都怀疑 `calcKickVel` 把 superkick 项（V11·Δ⊥，`vpar`）沿 L̂ 放在轨道面外是错的（"superkick 是面内效应"），并按 75% 置信度报成开放物理检查。
+
+**Root cause**: 轨道面反射把自旋（伪矢量）变号：等质量、自旋面内反平行的 superkick 位形映射到自旋反转的位形，kick 也随之反转，对称性并不限制 kick 在面内。Lousto & Zlochower 2013（arXiv:1211.7099）Eq. 2 明确定义 V_recoil = V_m ê₁ + V_⊥(cos ξ ê₁ + sin ξ ê₂) + V_∥ L̂，ê₁、ê₂ 在轨道面内，ξ=145° 是面内质量项与自旋项的夹角；Table 1 与 Eq. 9/24 给出 V_⊥ = Hη²Δ∥ 面内、V_∥ ∝ Δ⊥V11 沿 L̂。Gerosa & Kesden 2016 Eq. 44–47 同样写法（Zotero `6HXGTPQJ`）。precession 与 PeTar 逐行一致。另一个假警报：LZ13 记 q=m₁/m₂、Δ=m²(α₂−qα₁)/(1+q)，即 BH 1 = **较轻**者；precession 用 BH 1 = 较重、Δ=(χ₁−qχ₂)/(1+q)，换标签后 Δ 同号。
+
+**Prevention rule**: ① 判定"文献拟合的实现约定是否有 bug"前，先读论文的定义式而不是凭物理直觉（本例 arXiv HTML `arxiv.org/html/<id>` 可直接抓，LaTeX 在 `alttext`）；② 代码处留机制注释引用定义式（`calcKickVel` 已加 LZ13 Eq. 2）；③ 比较 Δ/q/χ̃ 的符号与权重时先统一 BH 1 的定义（较重 vs 较轻）。
+
+### 2026-12-30: 【BSE bpp 记录的 3D 自旋列只有 PeTar 写的 init 记录有效——Fortran 只写 ospin 标量；StarParameter::initial 漏设 lum；record 数组未清零（1885e 已清零）；dt=0 初始化调用会留下无质量变化的 type-14 行】
+
+**Mistake**: `getKickInfo` 首版用 `spin[1]==0 && spin[2]==0` 判 1D ospin，BSE 写的 pre-merger 记录给出 chi2=[2e8, −7e66, 0] 之类的垃圾，且不同单位制下垃圾值不同。
+
+**Root cause**: `evolv2.f` 只写 `bpp(19)=ospin(1)`、`bpp(20)=ospin(2)`，第 21–24 列（3D 分量）从不赋值，而 `BinaryEvent::record` 数组从未初始化（垃圾值 1e-310～1e129，逐次运行都变）；lum 的垃圾另源：`StarParameter::initial()` 设 r=mc=rc=0 但漏设 `lum`（驱动 -s/-b/-m 表与 ParticleBase 短构造函数走此路径，首次 BSE 调用前 lum 是未初始化内存；petar.init 的 IC 文件是 12 列含 lum，读入无此问题；Fortran 各记录分支的 lum 都有写）。只有 C++ `recordEvent`（每次调用的 init 记录）写 `_p.ospin[0..2]`（BH 有 3D chi 时即 chi，否则 [BSE ospin, 0, 0]）。另外首个 dt=0 调用里 BSE 置 `coel`，C++ GW 块对该 type-10 记录无条件 `setType(…,14)`（只有在 mt==0 时才改质量），于是 `.type_change`/`.binary_merge` 多出一行 t=0、质量不变的 type-14。
+
+**Prevention rule**: ① 1885e 起 `BinaryEvent` 构造时清零 record（Fortran 只填前 20 行，其余为 0=「无 3D 记录」，不再出垃圾值）、`StarParameter::initial` 补 `lum=0`；② 读 BSE 系记录的自旋：三分量全在 [−1,1] 才当 3D chi，否则只用 spin[0] 按 `compactOspinToChi`（0.21 r²/(30.12 m)）换算量级，方向视为未记录；③ 选并合事件要同时要求 type 14 与某一成分质量为 0（`getMergeFromTypeChange` 的质量判据天然排除 t=0 行）；④ 待裁决的 C++ 候选：BSE 分支像 SEVN 分支那样对致密天体回填记录的 3D 分量（真实方向），且仅在形成残骸（mt==0）时才标 type 14。
+
+### 2026-12-30: 【主线 VERSION 标签不连续——`09a7e46`(1451e) 之后直接 `669b6cb`(1600e)；宣布某版本窗口"未表征"前先沿第一父链逐提交核对标签】
+
+**Mistake**: Reviewer 按"1325e 引入 /vscale、1600e 设置 gw_kick.vscale"线性推论，判 PR #8 WARNING 的子窗口 "1342e–1451e" 之外的 1325e–1341e 与 1452e–1599e "未表征"。
+
+**Root cause**: VERSION 来自提交所在分支的 commit 计数，分支合并会让主线标签跳变；`669b6cb` 的第一父提交就是 `09a7e46`(1451e)，主线上不存在 1452e–1599e 标签的提交。实际窗口：1325e–1341e 在 ar_interaction 路径正确设置 vscale；1342gw（PR #6 合入局部 `GWKick`，默认 −1）到 1451e 方向反转；1600e 起双重除法。PR 作者的数字正确。
+
+**Prevention rule**: 核对版本窗口用 `git rev-list --first-parent HEAD` 配合 `git show <c>:VERSION` 逐提交走标签，并用 `git log -S'<符号>' -- <文件>` 定位语义变更；不要从两个端点的 VERSION 线性外推中间版本存在。
