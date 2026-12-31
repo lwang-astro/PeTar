@@ -60,7 +60,7 @@ public:
 
         // calculate the angular momentum loss (Hansen 1972)
         ge = (COMM::PI - theta0) * (8.0 + 7*e2) + sqrt(e2 - 1) * (13 + 2*e2);
-        Float Ltid = 8.0 * G_over_r3 * p * m12sq * ge / (15.0 * c5);
+        Float Ltid = 8.0 * G_over_r3 * p * m12sq * ge / (5.0 * c5);
 
 
         // update binary orbit
@@ -74,7 +74,7 @@ public:
         Float mfac = GM12 * m12 / mtot;
         Float Lbin = sqrt(mfac * p);
         Float Lbin_new = Lbin - Ltid;
-        Float ecc2_new = 1.0 - Lbin_new*Lbin_new / (mfac*_bin.semi);
+        Float ecc2_new = 1.0 - Lbin_new*Lbin_new / (mfac*semi_new);
 
         _Etid = Etid;
         _Ltid = Ltid;
