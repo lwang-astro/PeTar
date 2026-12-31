@@ -322,6 +322,7 @@ struct StarParameter{
         r  = 0.0;
         mc = 0.0;
         rc = 0.0;
+        lum = 0.0;
     if (_ospin) {
         ospin[0] = _ospin[0];
         ospin[1] = _ospin[1];
@@ -674,6 +675,12 @@ class BinaryEvent{
 #endif
     //double record[20][81];
     //
+
+    //! zero the record array: evolv2 fills the first 20 rows, the 3D-spin rows only recordEvent
+    BinaryEvent() {
+        for (auto& row: record)
+            for (auto& value: row) value = 0.0;
+    }
 
     //! set up the initial parameter of binary event based on the present status of a binary
     void recordEvent(const StarParameter& _p1, const StarParameter& _p2, const double _semi, const double _ecc, const int _type, const int _index) {
@@ -2220,7 +2227,7 @@ public:
                     q = 1/q;
                     chi1_pre.swap(chi2_pre);
                     std::swap(m1_pre, m2_pre);
-                    for (int i=0;i<3;i++) pos_red[i] = -pos_red[i]; // e1 keeps pointing from BH 1 (heavier) to BH 2
+                    for(int i=0; i<3; i++) pos_red[i] = -pos_red[i]; // e1 points from BH 1 (heavier) to BH 2
                 }
 
                 // calculate kick properties
@@ -2431,7 +2438,7 @@ public:
                     q = 1/q;
                     chi1_pre.swap(chi2_pre);
                     std::swap(m1_pre, m2_pre);
-                    for (int i=0;i<3;i++) pos_red[i] = -pos_red[i]; // e1 keeps pointing from BH 1 (heavier) to BH 2
+                    for(int i=0; i<3; i++) pos_red[i] = -pos_red[i]; // e1 points from BH 1 (heavier) to BH 2
                 }   
             
                 // calculate kick properties                    

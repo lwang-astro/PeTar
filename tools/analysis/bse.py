@@ -886,12 +886,15 @@ class BSEMerge(DictNpArrayMix):
 
 
 class GWKick(DictNpArrayMix):
-    """ Gravitational wave kick data
+    """ Gravitational wave kick data of GW mergers, combined from the GW kick stream (BSEKick) and the binary type-change stream (BSETypeChange)
+    The GW kick stream stores the kick magnitude and the remnant only; the pre-merger binary is taken from the merger event
+    in the type-change stream (build the class with getKickInfo). The kick vector, the orbital angular momentum and the
+    separation vector of the former 30-column format are not recorded in the streams.
     Keys: (class members)
         id1 (1D): particle id of component 1
         id2 (1D): particle id of component 2
-        kindex (1D): index of component which has final mass and GW kick
-        vkick (3D,3): kick velocity (km/s), vx, vy, vz
+        kindex (1D): index of component which has the final mass and GW kick
+        vkick (1D): kick velocity magnitude (km/s)
         time (1D): time of the merger (Myr)
         m1 (1D): particle mass of component 1 before merger (Msun)
         m2 (1D): particle mass of component 2 before merger (Msun)
@@ -901,22 +904,108 @@ class GWKick(DictNpArrayMix):
         rf (1D): particle radius of merger (Rsun)
         semi (1D): semi-major axis before merger (Rsun)
         ecc (1D): eccentricity before merger
-        chi1 (2D,3): dimensionless spin of particle 1
-        chi2 (2D,3): dimensionless spin of particle 2
+        chi1 (2D,3): dimensionless spin of particle 1 before merger; when the record holds a 3D spin (all components in [-1,1]) it is chi as recorded (zero when the direction was drawn randomly at the merger), otherwise chi[0] is the magnitude converted from the recorded ospin and the direction is not recorded. In bse-family streams the pre-merger record is usually written by BSE, which fills only the scalar ospin: for a star carrying a PeTar 3D spin the recorded direction is then unreliable (SEVN streams record the 3D spin in every event)
+        chi2 (2D,3): dimensionless spin of particle 2 before merger, same as chi1
         chif (2D,3): dimensionless spin of merger
-        am   (2D,3): specific angular momemtum x, y, z
-        dr   (2D,3): relative position vector from particle 1 to 2
     """
 
     def __init__(self, _dat=None, _offset=int(0), _append=False, **kwargs):
         """ DictNpArrayMix type initialzation using key list, see help(DictNpArrayMix.__init__)
         """
-        keys=[['id1', np.int64], ['id2', np.int64], ['kindex', np.int64], ['vkick', (np.float64, 3)], 
-              ['time', np.float64], ['m1', np.float64], ['m2', np.float64], ['mf', np.float64], 
+        keys=[['id1', np.int64], ['id2', np.int64], ['kindex', np.int64], ['vkick', np.float64],
+              ['time', np.float64], ['m1', np.float64], ['m2', np.float64], ['mf', np.float64],
               ['r1', np.float64], ['r2', np.float64], ['rf', np.float64],
-              ['semi', np.float64], ['ecc', np.float64], ['chi1', (np.float64, 3)], ['chi2', (np.float64, 3)], ['chif', (np.float64, 3)],
-              ['am', (np.float64, 3)], ['dr', (np.float64, 3)]]
+              ['semi', np.float64], ['ecc', np.float64], ['chi1', (np.float64, 3)], ['chi2', (np.float64, 3)], ['chif', (np.float64, 3)]]
         DictNpArrayMix.__init__(self, keys, _dat, _offset, _append, **kwargs)
+
+    def getKickInfo(self, type_change, kick):
+        """ Select the GW mergers (binary type 14) from the binary type-change data and combine each with its GW kick record
+
+        The mergers are located with BSEMerge.getMergeFromTypeChange. The pre-merger status (m1, m2, r1, r2, semi, ecc, chi1, chi2)
+        is the initial status of the merger event, the remnant (mf, rf, chif) and the kick come from the kick record of the same binary.
+        A new member bid is added to type_change and kick. The records are sorted by time.
+        
+        Parameters:
+        -----------
+        type_change: petar.BSETypeChange
+            Binary type-change data
+        kick: petar.BSEKick
+            GW kick data read from the [prefix].gw_kick file, with the same spin_3d and interrupt_mode as type_change
+        
+        Return: self, one record per GW merger with a kick record (size 0 when there is none)
+        """
+        merge = BSEMerge().getMergeFromTypeChange(type_change)
+        sel_gw = (merge.final.binary_type == 14)
+        merge_gw = merge[sel_gw]
+
+        # pre-merger status: the init of the merger event itself (getMergeFromTypeChange keeps the first record with the same binary id and merger time instead);
+        # a type-14 record without a massless component is the coalescence flag BSE raises at the time-zero call, not a merger
+        tc = type_change
+        event = tc[(tc.final.binary_type == 14) & ((tc.final.m1 == 0) | (tc.final.m2 == 0))]
+        event_index = {}
+        for i in range(event.size):
+            key = (int(event.bid[i]), float(event.final.time[i]))
+            if (key not in event_index): event_index[key] = i
+        row = np.array([event_index.get((int(bid), float(time)), -1) for bid, time in zip(merge_gw.bid, merge_gw.final.time)], dtype=int)
+        if ((row<0).any()):
+            raise ValueError('GW merger event is not found in the type-change data, bid:', merge_gw.bid[row<0], ' time:', merge_gw.final.time[row<0])
+
+        # kick record of the same binary
+        kick.generateBinaryID()
+        kick_index = {}
+        for i in range(kick.size):
+            if (int(kick.bid[i]) not in kick_index): kick_index[int(kick.bid[i])] = i
+        krow = np.array([kick_index.get(int(bid), -1) for bid in merge_gw.bid], dtype=int)
+        sel = (krow>=0)
+        if (sel.sum()<merge_gw.size):
+            print('GWKick.getKickInfo: %d GW mergers without a kick record are skipped' % (merge_gw.size-sel.sum()))
+        n_orphan = kick.size - len(set(krow[krow>=0].tolist()))
+        if (n_orphan>0):
+            print('GWKick.getKickInfo: %d kick records without a GW merger in the type-change data are skipped' % n_orphan)
+        if (sel.sum()==0):
+            self.size = int(0)
+            return self
+        merge_gw = merge_gw[sel]
+        row = row[sel]
+        krow = krow[sel]
+
+        def chi_from_record(spin, mass, radius):
+            # BSE fills the 3D spin columns only in the record written by PeTar; the records written by BSE hold the scalar ospin
+            # and leave the other components unset. A record with all components in [-1,1] is chi as recorded, otherwise chi[0] is
+            # the magnitude converted from ospin with the BSEManager::compactOspinToChi factors (the direction is not recorded).
+            if (spin.ndim==1): spin = np.stack((spin, np.zeros_like(spin), np.zeros_like(spin)), axis=1)
+            chi = np.zeros_like(spin)
+            sel_3d = (np.absolute(spin)<=1.0).all(axis=1)
+            chi[sel_3d] = spin[sel_3d]
+            chi[~sel_3d,0] = spin[~sel_3d,0]*(0.21*radius[~sel_3d]**2)/(30.12*mass[~sel_3d])
+            return chi
+
+        pre = event[row]
+        remnant = kick[krow]
+        self.id1 = remnant.id1
+        self.id2 = remnant.id2
+        self.kindex = remnant.kindex
+        self.vkick = remnant.vkick
+        self.time = merge_gw.final.time
+        self.m1 = pre.init.m1
+        self.m2 = pre.init.m2
+        self.mf = remnant.star.mass
+        self.r1 = pre.init.rad1
+        self.r2 = pre.init.rad2
+        self.rf = remnant.star.rad
+        self.semi = pre.init.semi
+        self.ecc = pre.init.ecc
+        self.chi1 = chi_from_record(pre.init.spin1, pre.init.m1, pre.init.rad1)
+        self.chi2 = chi_from_record(pre.init.spin2, pre.init.m2, pre.init.rad2)
+        chif = remnant.star.spin
+        if (chif.ndim==1): chif = np.stack((chif, np.zeros_like(chif), np.zeros_like(chif)), axis=1)
+        self.chif = chif
+        self.size = int(self.time.size)
+        tsort = self.time.argsort(kind='stable')
+        for key_type in self.keys:
+            name = key_type[0]
+            self.__dict__[name] = self.__dict__[name][tsort]
+        return self
 
 
 class MergerTree():

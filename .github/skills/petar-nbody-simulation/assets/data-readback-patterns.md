@@ -193,6 +193,8 @@ bse_sn_kick.loadtxt("data.bse.sn_kick")
 
 bse_gw_kick = petar.BSEKick()
 bse_gw_kick.loadtxt("data.bse.gw_kick")
+# GW merger parameters (pre-merger masses/radii, remnant, kick magnitude) need both streams:
+gw_kick = petar.GWKick().getKickInfo(bse_type_change, bse_gw_kick)
 
 bse_dynamic_merge = petar.BSEDynamicMerge()
 bse_dynamic_merge.loadtxt("data.bse.dynamic_merge")

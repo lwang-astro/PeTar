@@ -1,6 +1,9 @@
 # SEVN Integration: Status, Defects, and Development Plan
 
-Status: 2026-10-26 — SEVN runs work end to end for no-primordial-binary
+Status: 2026-12-30 — D2 (GW merger recoil in the SEVN path) and D3 (3D compact-object
+spins under SEVN) were implemented in 1868e (release.note entry 134) and are kept as
+pointers; the open items are D1, D4, D5, D6, §2 and §3 Q1. Earlier status (2026-10-26):
+SEVN runs work end to end for no-primordial-binary
 clusters (N=1k, 12 Myr: 38 type-change + 9 sn_kick events recorded);
 binary-rich scenarios were blocked by a pre-existing, family-independent IC
 hard failure — root-caused (manual dt_soft over-enlargement + massive-star
@@ -30,32 +33,17 @@ this document lists only open defects and questions.
 - Plan: expose `rseed` in `default_params_sevn` and fill it in
   `BSEManager::initial()` from the per-rank/per-thread seeds of `rand_manager`.
 
-### D2 GW merger recoil (gw_kick) not wired into the SEVN path — High priority
-- Symptom: the experiment-branch GW recoil chain (`GWKick::calcKickVel/calcFinalMass`,
-  `getCompactChiRandom`, `compactOspinToChi`; shared region bse_interface.h
-  L1855-1890) is only called from the **non-SEVN branch** of `evolveBinary()`
-  (the merger_event block, L2284-2335); the SEVN branch goes through
-  `evolve_bco` (Peters 1964) and lets `merge_SEVN` handle the merger internally,
-  **producing no** PeTar-side GW kick velocities, remnant mass ratios, or
-  event_flag=6 events.
-- Consequences: in SEVN mode, BBH/BNS mergers lose the experiment branch's
-  self-consistent recoil physics and the `fout_bse_gw_kick` event stream;
-  post-processing `BSEKick`/GW statistics are missing.
-- Plan: after the `merge_SEVN` call site in the SEVN branch, reuse the shared
-  gw_kick chain (SEVN's RemnantType/spin fields can be mapped); or confirm on
-  the SEVN library side that its built-in kick handling applies and align the
-  event record format.
+### D2 GW merger recoil (gw_kick) in the SEVN path — implemented in 1868e
+- The SEVN branch of `evolveBinary()` reuses the shared gw_kick chain (remnant mass,
+  spin, kick; `gw_kick` stream via the shared kick writer) since 1868e, release.note
+  entry 134. A runtime check of a SEVN GW merger in the `.sevnB.gw_kick` stream
+  belongs to D4.
 
-### D3 `spin_3d` semantics inconsistent on the SEVN path — Medium priority
-- C++: `StarParameter::ospin[3]` (experiment 3D spin) only has `ospin[0]`
-  written under SEVN (all scalar uses in evolve_sevn.cpp; `ospin[1..2]` stay 0).
-- Python: `SEVNStarParameter` nonetheless defaults to `spin_3d=True` (3 columns);
-  `spin_3d=False` is the 1-column form — opposite in direction to the bse family
-  (for bse data 3D is the new format; for SEVN data 1D is the only format).
-- Consequences: snapshot column-width interpretation can be confused; the
-  dimensionless BH chi (3D) simply does not exist in SEVN data.
-- Plan: document + set class defaults so that "SEVN is always scalar spin", or
-  ignore `spin_3d` for SEVN and assert.
+### D3 `spin_3d` under SEVN — implemented in 1868e
+- Compact-object 3D chi is recorded in the SEVN path since 1868e (release.note entry
+  134); non-compact stars keep the SEVN scalar spin in `spin[0]`. SEVN outputs written
+  before the 3D-spin record (Nov 2026) have one spin column per star: read them with
+  `spin_3d=False`.
 
 ### D4 Binary event file streams unverified under SEVN — Medium priority
 - SSE streams are verified working (12 Myr no-binary run: 38 `type_change` +
@@ -66,9 +54,9 @@ this document lists only open defects and questions.
   use the sample workaround config — auto dt via petar.find.dt plus
   '--hermite-n-neighbor-max 2000', see
   `sample/star_cluster_plummer_N1k_binaries_sevn.sh`); then mark each
-  BSE event type's SEVN behaviour (native / missing / equivalent). Note the
-  gw_kick/binary_merge/tide write points sit on non-SEVN paths (D2) — expected
-  empty under SEVN regardless.
+  BSE event type's SEVN behaviour (native / missing / equivalent). Note the tide
+  write point is unverified under SEVN; the gw_kick/binary_merge write points are
+  shared with the BSE branch (D2, since 1868e).
 
 ### D5 TDE criterion field assumptions unverified under SEVN — Medium priority
 - `getTDERadius()` (bse_interface.h L2421, shared region) relies on `kw`
@@ -83,11 +71,11 @@ this document lists only open defects and questions.
 | BSE-family feature | SEVN status |
 |---|---|
 | SN kick (velocity + direction) | Native (in-library); SSE `sn_kick` events verified (9 in the 12 Myr run); direction randomness affected by the D1 seed issue |
-| GW merger recoil + remnant mass | **Missing** (D2) |
+| GW merger recoil + remnant mass | Present since 1868e (D2); runtime check under D4 |
 | Hyperbolic/binary TDE | Criterion shared but unverified (D5) |
 | Mass transfer / CE / common envelope | Native in SEVN (evolv2_SEVN/merge_SEVN), semantics differ from BSE, events via the BEvent columns |
 | Dynamical (hyperbolic) merger records | Unverified (depends on the event-flag chain working in the SEVN branch) |
-| 3D spin/chi | **Missing** (D3, scalar only) |
+| 3D spin/chi | Compact objects: 3D chi since 1868e (D3); other stars: SEVN scalar spin |
 | Metallicity / table coverage | Limited: MIST **gold** set only (verified 0.7–80 M☉ at Z=0.00142857, discrete Z ≤0.00452; usage details in SKILL.md Gate 4 and `sample/star_cluster_plummer_N1k_binaries_sevn.sh`) |
 | Random-number reproducibility | **Missing** (D1) |
 
@@ -112,7 +100,6 @@ this document lists only open defects and questions.
 
 ## 4. Recommended Implementation Order
 1. D1 seed wiring (reproducibility is a prerequisite for scientific output);
-2. D2 GW recoil wiring (the core physics gap);
-3. D4+D5 event-stream and TDE verification (D4 binary scenario unblocked
+2. D4+D5 event-stream and TDE verification (D4 binary scenario unblocked
    2026-10-26, see D4);
-4. D3 spin semantics, §2 tooling leftovers.
+3. §2 tooling leftovers.

@@ -354,6 +354,8 @@ public:
         Float vpar = 16.0 * eta * eta * (Delta_perp * (V11 + 2.0 * VA * chit_par + 4.0 * VB * pow(chit_par, 2) + 8.0 * VC * pow(chit_par, 3)) + chit_perp * Delta_par * (2.0 * C2 + 4.0 * C3 * chit_par)) * std::cos(bigTheta);
         
         std::array<Float, 3> vkick_new;
+        // Lousto & Zlochower 2013, PRD 87, 084027, Eq. 2: V_m e1 + V_perp (cos zeta e1 + sin zeta e2) + V_par Lhat;
+        // e1, e2 lie in the orbital plane: V_perp (Delta_par) is the in-plane spin term at angle zeta from V_m, V_par (Delta_perp) is along Lhat
         if (inverteraxisl)
          {
             std::array<Float, 3> vkick_L = { vm + vperp * std::cos(zeta), vperp * std::sin(zeta), vpar };
@@ -563,7 +565,7 @@ public:
         // (Barausse & Rezzolla 2009, ApJ 704, L40, assumption iii; Hofmann, Barausse & Rezzolla 2016, ApJ 825, L19, Eq. 19).
         // With M = 1, m1 = 1/(1+q), m2 = q/(1+q): S_i = m_i^2*chi_i, and L = L_newt = eta*sqrt(r/r_g), r_g = GM/c^2,
         // the Newtonian value for a circular orbit of separation r = |dr| (precession.eval_L)
-        const Float c_nb = SPEED_OF_LIGHT*PCMYR_TO_KMS / vscale; // speed of light [NB unit], as BSEManager::getSpeedOfLight
+        const Float c_nb = SPEED_OF_LIGHT*PC_TO_RSUN*tscale/rscale; // speed of light [NB unit], from the same unit scales as gravitational_constant
         const Float L_newt = eta * std::sqrt(norm(dr) * c_nb * c_nb * mscale / (gravitational_constant * (m1 + m2)));
         std::array<Float, 3> J = add(add(Chi1_new, multiply(Chi2_new, q * q)), multiply(hatL, (1 + q) * (1 + q) * L_newt));
         Float Jm = norm(J);

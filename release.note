@@ -1,7 +1,7 @@
 **experiment update referring to master**
 
 **WARNING (affects existing results)**: default runs with versions 1624e–1857e carry the tidal-tensor c.m.-force double-subtraction bug in the KDKDK4 gradient pass (present since KDKDK4 became the default, entry 66; fixed in 1858e, entries 122–123): binary orbital evolution is systematically corrupted (inner-binary eccentricity errors up to ~140x). Re-run binary-sensitive results with >= 1858e and do not compare binary statistics across this window.
-**WARNING (affects existing results)**: BSE/SEVN GW-merger events in versions 1325e-1882e (1) feed the remnant fits with the lighter black hole as BH 1 (mass-ratio swap reversed), so for unequal masses the final mass, the final-spin magnitude and the kick magnitude are wrong (equal masses are unaffected), and (2) transform the kick and the remnant spin back from the orbital frame with E instead of E^T, rotating their **directions** (magnitudes preserved); remnant spin directions additionally carried a random azimuth, and (3) divide the GW kick by vscale twice (magnitude 1/vscale since 1600e; direction reversed in 1342e-1451e). Fixed in 1883e (entries 145-148); do not use GW remnant masses, spins or kicks from that window.
+**WARNING (affects existing results)**: BSE/SEVN GW-merger events in versions 1325e–1882e (1) feed the remnant fits with the lighter black hole as BH 1 (mass-ratio swap reversed), so for unequal masses the final mass, the final-spin magnitude and the kick magnitude are wrong (equal masses are unaffected), and (2) transform the kick and the remnant spin back from the orbital frame with E instead of E^T, rotating their **directions** (magnitudes preserved); remnant spin directions additionally carried a random azimuth, and (3) divide the GW kick by vscale twice (magnitude 1/vscale since 1600e; direction reversed in 1342e–1451e). Fixed in 1883e (entries 145–148); do not use GW remnant masses, spins or kicks from that window.
 
 1. (1172) Add external perturbation forces during hard integration via the `--with-external-hard` configure option. [major]
 2. (1173) Add a parallel random number generator library and save the random seeds into a file for each snapshot with a filename suffix `.randseeds`. Use cpu time as the initial seed if not given manually. [major]
@@ -150,8 +150,14 @@
 145. (1883e) Fix GW kick and remnant spin rotated in non-canonical orbital frames (inverse applied E, not E^T; issue #87). [major]
 146. (1883e) Change remnant spin direction to J=L+S1+S2 at the merger separation, as precession.remnantspindirection (was unit-weight J).
 147. (1883e) Fix GW remnant fits fed the lighter BH as BH 1 (swap reversed): wrong final mass, spin and kick for unequal masses. [major]
-148. (1883e) Fix GW kick divided by vscale twice (magnitude 1/vscale since 1600e; direction reversed in 1342e-1451e). [major]
-
+148. (1883e) Fix GW kick divided by vscale twice (magnitude 1/vscale since 1600e; direction reversed in 1342e–1451e). [major]
+149. (1885e) Fix standalone petar.bse/bseEmp/mobse/sevn: -t finish time and semi-major axis were mis-scaled when the unit scales are not 1
+150. (1885e) Fix GW remnant spin direction when the velocity scale does not match the length/time scales: light speed from tscale/rscale (was vscale)
+151. (1885e) Change the standalone-driver GW remnant spin direction to use the binary separation (was a fixed length unit)
+152. (1885e) Add petar.GWKick.getKickInfo: combine the GW kick stream with the binary type-change stream (pre-merger, remnant, kick magnitude)
+153. (1885e) Fix uninitialized lum and 3D-spin columns in the sse/bse event streams (unset lum in StarParameter::initial; event record not zeroed)
+154. (1885e) Change the standalone petar.bse hyperbolic table (-m) semi column to the input unit (was read as pc)
+155. (1885e) Remove the unused -i (start time) option of the standalone petar.bse/bseEmp/mobse/sevn drivers
 **Existing issues (consolidated, live list — historical sections below no longer repeat their issues)**
 
 1. In cases where a high-eccentric binary system transitions from a binary to a hyperbolic orbit temporarily due to significant perturbations at a large separation, the BSE code may incorrectly identify it as an immediate merger, even though the binary system does not actually merge. It is essential to establish a more precise criterion for invoking binary evolution codes in such scenarios. (need validation)

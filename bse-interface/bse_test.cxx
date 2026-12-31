@@ -42,7 +42,6 @@ int main(int argc, char** argv){
     int n=5000;
     double m_min=0.08, m_max=150.0;
     double time=100.0;
-    double time0=0.0;
     double dtmin=1.0;
     std::vector<StarParameter> star;
     std::vector<double> mass0;
@@ -73,7 +72,6 @@ int main(int argc, char** argv){
                  <<"         please modify the scaling fators.\n"
                  <<"Options:\n"
                  <<"    -n [I]: number of stars when evolve an IMF ("<<n<<")\n"
-                 <<"    -i [D]: start time ("<<time0<<") [IN]\n"
                  <<"    -t [D]: finish time ("<<time<<") [IN]\n"
                  <<"        --mmin [D]: mimimum mass ("<<m_min<<") [M*]\n"
                  <<"        --mmax [D]: maximum mass ("<<m_max<<") [M*]\n"
@@ -108,7 +106,7 @@ int main(int argc, char** argv){
     optind=0;
     int option_index;
     bool help_flag=false;
-    while ((arg_label = getopt_long(argc, argv, "-n:i:m:t:w:d:s:b:of:h", long_options, &option_index)) != -1)
+    while ((arg_label = getopt_long(argc, argv, "-n:m:t:w:d:s:b:of:h", long_options, &option_index)) != -1)
         switch (arg_label) {
         case 0:
             switch (long_flag) {
@@ -129,11 +127,6 @@ int main(int argc, char** argv){
         case 'n':
             n = atof(optarg);
             std::cout<<"N: "<<n<<std::endl;
-            opt_used+=2;
-            break;
-        case 'i':
-            time0 = atof(optarg);
-            std::cout<<"start time: "<<time0<<std::endl;
             opt_used+=2;
             break;
         case 't':
@@ -315,7 +308,7 @@ int main(int argc, char** argv){
             hybk.star[1].tphys = hybk.tphys;
             hybk.star[0].kw = hybk.kw1;
             hybk.star[1].kw = hybk.kw2;
-            hybk.semi = hybk.period*PC_TO_RSUN;
+            hybk.semi = hybk.period; // semi in the input unit, as the -h text of the table
             hybk.period = 0.0;
             hybk.period0 = 0.0;
             hybk.ecc0 = hybk.ecc;
@@ -399,7 +392,7 @@ int main(int argc, char** argv){
 
             bool kick_print_flag[2]={false,false};
             // evolve
-            double tend = time*bse_manager.tscale;
+            double tend = time; // input unit, same as getTime()
             bin[i].period0 = bin[i].period;
             bin[i].ecc0 = bin[i].ecc;
             int bin_type_last=0;
@@ -421,16 +414,16 @@ int main(int argc, char** argv){
 #ifdef SEVN
                 const double G = G_ASTRO*PC_TO_RSUN*PC_TO_RSUN*PC_TO_RSUN; // Rsun^3/(Msun*Myr^2)
                 const double PI = 4.0*atan(1.0);
-                bin[i].semi = std::pow(period_myr*period_myr*G*mtot/(4*PI*PI),1.0/3.0);
+                bin[i].semi = std::pow(period_myr*period_myr*G*mtot/(4*PI*PI),1.0/3.0)/bse_manager.rscale;
 #else
                 const double G = G_ASTRO;
                 const double PI = 4.0*atan(1.0);
-                bin[i].semi = std::pow(period_myr*period_myr*G*mtot/(4*PI*PI),1.0/3.0)*PC_TO_RSUN;
+                bin[i].semi = std::pow(period_myr*period_myr*G*mtot/(4*PI*PI),1.0/3.0)*PC_TO_RSUN/bse_manager.rscale;
 #endif
                 StarParameter p1_star_bk = bin[i].star[0];
                 StarParameter p2_star_bk = bin[i].star[1];
                 double L[3] = {0,0,1};
-                double dr[3] = {1,0,0};
+                double dr[3] = {bin[i].semi>0.0 ? bin[i].semi : 1.0,0,0}; // separation for the GW remnant spin direction
                 // evolve function
                 int event_flag=bse_manager.evolveBinary(bin[i].star[0],bin[i].star[1],bin[i].out[0],bin[i].out[1],bin[i].semi,bin[i].period,bin[i].ecc,L,dr,bin[i].bse_event, bin_type_last, dt);
                     
@@ -440,9 +433,9 @@ int main(int argc, char** argv){
                     std::cerr<<"Error! ";
                     std::cerr<<" BID="<<i+1<<" ";
                     std::cerr<<" semi[R*]: "
-                             <<bin[i].semi
+                             <<bin[i].semi*bse_manager.rscale
                              <<" ecc: "<<bin[i].ecc
-                             <<" period[days]: "<<bin[i].period;
+                             <<" period[days]: "<<bin[i].period*bse_manager.tscale*bse_manager.myr_to_day;
                     std::cerr<<" Init: Star1: ";
                     p1_star_bk.print(std::cerr);
                     std::cerr<<" Star2: ";
@@ -605,7 +598,7 @@ int main(int argc, char** argv){
         for (size_t i=0; i<star.size(); i++) {
             //int error_flag = bse_manager.evolveStar(star[i],output[i],time);
             bool kick_print_flag=false;
-            double tend = time*bse_manager.tscale;
+            double tend = time; // input unit, same as getTime()
             bool initial_flag = true;
             while (bse_manager.getTime(star[i])<tend) {
                 double dt = std::max(bse_manager.getTimeStepStar(star[i]),dtmin);
