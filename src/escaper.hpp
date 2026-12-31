@@ -17,7 +17,12 @@ public:
 
         if (check_energy_flag) { 
             // check energy
-            PS::F64 kin = _p.vel*_p.vel;
+#ifdef RECORD_CM_IN_HEADER
+            PS::F64vec dv = _p.vel;
+#else
+            PS::F64vec dv = _p.vel - _pcm.vel;
+#endif
+            PS::F64 kin = 0.5*(dv*dv);
             PS::F64 tot = _p.pot_tot + kin;
             if (tot<0) is_escape=false;
         }
