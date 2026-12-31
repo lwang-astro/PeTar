@@ -1715,9 +1715,13 @@ public:
                     acc[2] += acc_z;
                     if (mode_k==2) {
                         double* acc_pot = pot_set_pars[k].acc;
-                        acc_pot[0] -= gm*acc_x/gm_pot; // anti-acceleration to potential set origin
-                        acc_pot[1] -= gm*acc_y/gm_pot;
-                        acc_pot[2] -= gm*acc_z/gm_pot;
+                        const double gmr = gm*gmscale/gm_pot; // gm is in input units, gm_pot in Galpy units
+#pragma omp atomic
+                        acc_pot[0] -= gmr*acc_x; // anti-acceleration to potential set origin
+#pragma omp atomic
+                        acc_pot[1] -= gmr*acc_y;
+#pragma omp atomic
+                        acc_pot[2] -= gmr*acc_z;
                     }
                 }
             }
