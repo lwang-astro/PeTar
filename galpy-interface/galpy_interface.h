@@ -816,7 +816,7 @@ public:
     MWPotentialEvolve mw_evolve;
 
     GalpyManager(): pot_type_offset(), pot_type(), 
-                    pot_args_offset(), pot_args(), change_args(), change_args_offset(),
+                    pot_args_offset(), pot_args(), time(0.0), change_args(), change_args_offset(),
                     pot_set_pars(), pot_sets(), update_time(0.0), rscale(1.0), vscale(1.0), tscale(1.0), fscale(1.0), pscale(1.0), gmscale(1.0), fconf(), set_name(), set_parfile(), mw_evolve() {}
 
     //! print current potential data
@@ -2032,6 +2032,8 @@ public:
 #ifdef PARTICLE_SIMULATOR_MPI_PARALLEL        
         }
 
+        // time is read by rank 0 only; all ranks need it to evolve changing arguments from the same epoch
+        PS::Comm::broadcast(&time, 1, 0);
         broadcastDataMPI();
 #endif
 

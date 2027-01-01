@@ -682,6 +682,19 @@ comparisons, sorted-cck assumptions, ds-floor landing kills — moved to
 
 **Prevention rule**: (1) 为性能添加携带正确性风险的谓词前，必须先用生产运行的成本统计证明触发条件真实可达（决策门）；(2) 若未来重开，用成本触发式设计（实测步数超阈 + 近心评估 q_outer 守卫 + 默认关 + 大声日志 + churn 回退），不用状态触发谓词；(3) 剩余真问题不在群组管理射程内（2 体接触磨积分 = SDAR plan 条目 6；双曲根垃圾 ds_init = 条目 4），别用拆组去够它们。
 
+### 2027-01-01: Galpy configure 模式 MPI 重启——`time` 只在 rank 0 读取、未广播，非根 rank 的时变势参数从陈旧纪元演化，外力静默出错
+
+**Mistake**: 用户报告 galpy+MPI 重启后外力不对。`GalpyManager::readDataFromFile` 只在 rank 0 读保存的 `time`（时变参数上次演化到的 Galpy 单位时刻），随后的 `broadcastDataMPI()` 广播了 `update_time`/参数/变化率却漏掉 `time`；`evolveChangingArguments` 以本地 `dt = _time - time` 推演，非根 rank 的 `time` 停在构造时的未初始化值（静态存储下为 0），把 checkpoint→当前时刻整段 dt 多加一遍（用户探针：振幅 120 被推成 140，多出 10×2；下一次 update 后各 rank 重新一致，掩盖首次错误）。生产指纹：重启边界同一时刻势能跳变（−9.54e8→−8.67e8）而动能不变，不匹配粒子恰好是全部非根粒子；ChangeRate 置 0 的对照 mismatch=0。bug 自 1047（2021-11 引入 configure 文件）起存在至 1886e。
+
+**Root cause**: ① "rank 0 读文件 + 广播子集"模式没有机制保证广播集合 == 读取集合；② 构造函数初始化列表漏掉 `time`——非根 rank 上它不崩溃、只静默出错（垃圾值无论正负都错：dt<0 跳过演化、dt 过大参数推过头）；③ 测试盲区：functional 冒烟直接启动 `petar`（单进程，rank 0 永远正确），galpy 用例用预定义 `MWPotential2014`（无 configure、无 ChangeRate），"MPI restart + 时变参数"路径从未被执行。
+
+**Prevention rule**:
+1. 凡在 `if (my_rank==0)` 守卫内读取/修改的成员，离开守卫后逐个核对是否被广播；读一个成员 → 广播一个成员。`MWPotentialEvolve` 路径（`frw`/`init` 整体广播）是正面范例；Agama 接口无 restart 状态文件，不受影响。
+2. 管理器类的标量成员一律在构造函数显式初始化。
+3. MPI-only 路径（rank 0 读 + 广播）的回归检查必须多 rank 运行，单进程冒烟按构造抓不到。用户探针是模板：无需粒子数据，静态存储 manager，restart 初始化后跨 rank 比对 `time`/`update_time`/`pot_args`，不匹配 exit 1。修复前 4 rank failed_ranks=3；修复后 ASCII 与 binary 两条读取路径 1/4 rank 全过。
+4. 触发条件：galpy configure 模式 + MPI 多 rank + 从非零时刻 restart + 重启后存在 ChangeRate≠0 的参数，四者同时满足才出错。
+5. 2027-01-01 起已修（`galpy_interface.h`：`readDataFromFile` 的 `broadcastDataMPI()` 前加 `PS::Comm::broadcast(&time, 1, 0)`，构造函数加 `time(0.0)`），1887e 生效。
+
 ---
 
 ## Documentation
@@ -710,6 +723,22 @@ comparisons, sorted-cck assumptions, ds-floor landing kills — moved to
 2. **快速映射表**：文件类型 → Reader 类 + 一行关键提示（如 offset、kwargs 需求）
 3. **通用关键字参数表**：`interrupt_mode` / `external_mode` 等跨类共用的参数
 4. 详细的构造函数签名、属性列表、偏移量选择 → 全部放在 `data-readback-patterns.md`，禁止在 SKILL.md 中重复
+
+### 2027-01-01: `release_note_tool.py insert --help` 把 "--help" 当条目写入——子命令只识别 `--dry-run`，其余参数全是条目
+
+**Mistake**: 想查 `insert` 子命令用法时执行 `python3 tools/release_note_tool.py insert --help`，输出 "inserted 1; total 156"——字符串 `--help` 被作为第 156 条插入 release.note 并带一个尾随空行，`git diff` 才发现，手工撤销两处。
+
+**Root cause**: `main()` 只对 `--dry-run` 特判，`sys.argv[1:]` 其余全部当条目；`insert` 是写操作，无需任何确认。
+
+**Prevention rule**: ① 用法看顶层 `--help`（已列全子命令）或读脚本，不要向子命令传 `--help`；② 任何 `insert` 先 `--dry-run` 预览；③ 插入后立即 `release_note_tool.py check` + `git diff release.note`，确认只多出目标行（工具在末条后补一个空行属工具行为）。
+
+### 2027-01-01: `get_version.sh` 必须在 `tools/` 下运行——从仓库根目录跑会静默在上层目录写出无 `e` 后缀的杂散 `VERSION`
+
+**Mistake**: 在仓库根目录执行 `bash tools/get_version.sh`，无任何报错，但仓库 `VERSION` 未变；实际写到了 `/home/lwang/code/VERSION`（仓库上一层），内容 `1887`（丢了 `e` 后缀），直到 Reviewer 指出版本号偏差才追查发现，手工删除。
+
+**Root cause**: 脚本用相对路径 `../VERSION` 读写且靠它判断 `e` 后缀，cwd 错了就写错位置、丢后缀，且不打印任何信息——静默失败。
+
+**Prevention rule**: 严格按 AGENTS.md 写法 `(cd tools && bash get_version.sh)`；跑完 `git diff --stat VERSION` 确认仓库内文件有改动、`cat VERSION` 带后缀，二者缺一即跑错了目录。
 
 ---
 
