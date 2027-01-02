@@ -169,6 +169,7 @@
 160. (1891e) Fix hyperbolic GW angular momentum loss of compact-object pairs (`--stellar-evolution 2`): 3x too low; capture gave e > 1 (NaN). [major]
 161. (1891e) Fix Hermite group c.m. potential: the changeover weight used the group c.m. instead of the partner (group criterion, energy bookkeeping)
 162. (1891e) Improve the Galpy configure-file help: the set GM is always in PeTar units, also with unit scale factors
+163. (1893e) Fix SEVN random processes (SN kicks, spins) ignoring --rand-seed: each SEVN star/binary is seeded from PeTar's parallel random generator
 
 **Existing issues (consolidated, live list — historical sections below no longer repeat their issues)**
 

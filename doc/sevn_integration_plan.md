@@ -1,8 +1,10 @@
 # SEVN Integration: Status, Defects, and Development Plan
 
-Status: 2026-12-30 — D2 (GW merger recoil in the SEVN path) and D3 (3D compact-object
-spins under SEVN) were implemented in 1868e (release.note entry 134) and are kept as
-pointers; the open items are D1, D4, D5, D6, §2 and §3 Q1. Earlier status (2026-10-26):
+Status: 2027-01-02 — D1 (SEVN random seed from PeTar's parallel random generator) was
+implemented in 1893e (release.note entry 163); D2 (GW merger recoil in the SEVN path)
+and D3 (3D compact-object spins under SEVN) were implemented in 1868e (release.note
+entry 134); all three are kept as pointers; the open items are D4, D5, D6, §2 and §3
+Q1. Earlier status (2026-10-26):
 SEVN runs work end to end for no-primordial-binary
 clusters (N=1k, 12 Myr: 38 type-change + 9 sn_kick events recorded);
 binary-rich scenarios were blocked by a pre-existing, family-independent IC
@@ -17,21 +19,12 @@ this document lists only open defects and questions.
 
 ## 1. Confirmed Defects (Require Development)
 
-### D1 Random seed not wired into PeTar's parallel random system — High priority
-- Symptom: the SEVN branch of `BSEManager::initial()` wrote the seed into a local
-  `struct {int idum;} value3_` (SEVN declaration block of bse_interface.h), but
-  **the SEVN library never reads that struct** (it uses its own `utilities`
-  random numbers); meanwhile `construct_default_sevn_params()` drops `rseed`
-  via `unneeded_options`, so users cannot pass a seed to SEVN at all.
-  (The dead `value3_`/`rand3_` plumbing and the unused `-idum` option were
-  removed on 2026-10-04 — see lessons-learned.)
-- Consequences: (1) random processes such as SN kicks in SEVN mode are
-  **not reproducible** and the seed is uncontrolled run-to-run; (2) `rand_manager`
-  (data.par randseeds, per-thread seeds) still writes its files in SEVN mode,
-  creating the illusion of seed management with no consumer; (3) under MPI the
-  SEVN-internal random sequence may repeat across ranks (unverified).
-- Plan: expose `rseed` in `default_params_sevn` and fill it in
-  `BSEManager::initial()` from the per-rank/per-thread seeds of `rand_manager`.
+### D1 SEVN random seed — implemented in 1893e
+- Every SEVN `Star`/`Binstar` construction in `evolve_sevn.cpp` draws its seed from
+  PeTar's parallel random generator (`rand_uint64`; 0 is remapped to 1 because SEVN
+  replaces a 0 seed by a non-reproducible one) since 1893e, release.note entry 163;
+  `--rand-seed` and the `.randseeds` restart file therefore cover SEVN — README →
+  "Random numbers in stellar evolution".
 
 ### D2 GW merger recoil (gw_kick) in the SEVN path — implemented in 1868e
 - The SEVN branch of `evolveBinary()` reuses the shared gw_kick chain (remnant mass,
@@ -51,9 +44,10 @@ this document lists only open defects and questions.
   stayed empty — no primordial binaries, and dynamically formed binaries
   produced no logged BSE-binary events within 12 Myr.
 - Plan: verify `.sevnB` streams with a binary-rich run (unblocked 2026-10-26:
-  use the sample workaround config — auto dt via petar.find.dt plus
-  '--hermite-n-neighbor-max 2000', see
-  `sample/star_cluster_plummer_N1k_binaries_sevn.sh`); then mark each
+  use the sample config — auto dt via petar.find.dt, see
+  `sample/star_cluster_plummer_N1k_binaries_sevn.sh`; the former
+  '--hermite-n-neighbor-max 2000' cap workaround is no longer needed since
+  neighbor lists grow on demand); then mark each
   BSE event type's SEVN behaviour (native / missing / equivalent). Note the tide
   write point is unverified under SEVN; the gw_kick/binary_merge write points are
   shared with the BSE branch (D2, since 1868e).
@@ -70,14 +64,14 @@ this document lists only open defects and questions.
 ### D6 Remaining BSE→SEVN capability comparison (initial survey, pending runtime confirmation)
 | BSE-family feature | SEVN status |
 |---|---|
-| SN kick (velocity + direction) | Native (in-library); SSE `sn_kick` events verified (9 in the 12 Myr run); direction randomness affected by the D1 seed issue |
+| SN kick (velocity + direction) | Native (in-library); SSE `sn_kick` events verified (9 in the 12 Myr run) |
 | GW merger recoil + remnant mass | Present since 1868e (D2); runtime check under D4 |
 | Hyperbolic/binary TDE | Criterion shared but unverified (D5) |
 | Mass transfer / CE / common envelope | Native in SEVN (evolv2_SEVN/merge_SEVN), semantics differ from BSE, events via the BEvent columns |
 | Dynamical (hyperbolic) merger records | Unverified (depends on the event-flag chain working in the SEVN branch) |
 | 3D spin/chi | Compact objects: 3D chi since 1868e (D3); other stars: SEVN scalar spin |
 | Metallicity / table coverage | Limited: MIST **gold** set only (verified 0.7–80 M☉ at Z=0.00142857, discrete Z ≤0.00452; usage details in SKILL.md Gate 4 and `sample/star_cluster_plummer_N1k_binaries_sevn.sh`) |
-| Random-number reproducibility | **Missing** (D1) |
+| Random-number reproducibility | Seeded from `--rand-seed` via PeTar's random generator since 1893e (D1) |
 
 ## 2. Tooling Leftovers (Low priority)
 - `petar.select --require sevn` is supported, but the actual selection flow for
@@ -99,7 +93,6 @@ this document lists only open defects and questions.
    entry; workaround documented in the N1k-binaries samples).
 
 ## 4. Recommended Implementation Order
-1. D1 seed wiring (reproducibility is a prerequisite for scientific output);
-2. D4+D5 event-stream and TDE verification (D4 binary scenario unblocked
+1. D4+D5 event-stream and TDE verification (D4 binary scenario unblocked
    2026-10-26, see D4);
-3. §2 tooling leftovers.
+2. §2 tooling leftovers.

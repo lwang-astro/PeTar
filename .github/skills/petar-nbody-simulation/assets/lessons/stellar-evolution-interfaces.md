@@ -29,6 +29,8 @@
 
 **Prevention rule**: ① 接线随机种子(或任何跨库状态)时必须验证消费端存在:查库符号导出(`nm`)与头文件引用,写而无读即删除,不留"安慰性"代码;② 判断某 CLI 选项是否仍有效,反向 grep 其 `.value` 的全部消费点,而不是看帮助文本;③ 排查 sevn.x 时所有参数写成 `-名 值` 成对形式(布尔也用 `-名 true/false`),argc 保持奇数。
 
+**后续(2027-01-02)**: 被"安慰性代码"掩盖的真实缺陷——SEVN 随机数不可复现——已修复(1893e,PR #86)。做法正是本条规则①的正向应用:先在 SEVN 头文件里找到真实的消费端——`Star`/`Binstar` 构造函数的 `rseed` 参数(`Star::init` 在 `io->rseed_provided()` 为假时用它 `utilities::mtrand.seed(rseed)`,`rseed==0` 则回落到 `gen_rseed()` 的 `std::random_device`,所以 PeTar 侧把 0 映射为 1),再由 `draw_sevn_seed()` 从 PeTar 并行随机流(`rand_uint64`)逐构造取种子。独立驱动 `petar.sevn` 实测:同 `--rand-seed` 两次输出逐字节一致,异种子 6 次 SN kick 速度全部不同,合并前同种子两次不同。
+
 ### 2026-10-04: `isCallBSENeeded` 新增调用条件须核对主调 dt>0 不变量
 
 **Mistake**: N1k 无双星 SEVN 运行在 t=7.75 Myr(BH 形成后)触发 `ar_interaction.hpp:1230 (dt>0)` 断言。直觉归因方向全错:先怀疑 SEVN overshoot(dtmiss<0 使 time_record 超前)——独立工具逐星实测排除;真因是 dt **恰好为 0**(bit 级 `time_record == time_interrupt == time_now`,gdb 十六进制比对确认):被 SN 踢出的 BH 与 MS 星新形成**双曲对**(semi<0, ecc 1.88),两成员 SSE 状态已同步到 time_now,而 `isCallBSENeeded` SEVN 分支对 unbound 对(`_semi<=0`/`_ecc>=1`)无条件返回 true、不查 dt——主调方的 `ASSERT(dt>0)` 不变量被破坏。非 SEVN 分支无此规则,故 bse 免疫(对照实验存活只是巧合性证据)。修复:unbound 对仅在 `max(dt1,dt2)>0` 时调用,否则推迟到下一中断点。另一坑:首次修复后回放仍复现断言——worktree 头文件 mtime(17:33)晚于二进制(12:04,时钟跳变导致 make 未感知头已更新),编译的还是旧头;gdb 断点行号与源码不符是唯一线索。

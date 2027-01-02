@@ -105,7 +105,7 @@
 
 **Root cause**: SEVN cmake `option(openmp ... ON)` 默认开启,日志用 `omp_get_thread_num` 随库分发;静态库成员拉取规则(无未解析符号不拉入)决定哪些目标受影响;SEVN 头文件的 `_OPENMP` 条件编译使库构建选项与调用方编译旗标强耦合。
 
-**Prevention rule**: ① 判断某工具是否需要 OpenMP 链接旗标:看它是否显式链接 SEVN 对象(`SE_OBJS`)或引用 SEVN 符号——显式列出的静态库仅按需拉成员;② 改动外部库构建选项前,先 grep 其头文件的条件编译宏(`_OPENMP` 类)与 PeTar 侧编译旗标的耦合,并确认调用是否发生在 OpenMP 并行区;③ 链接期 `-fopenmp` ≠ 启用并行(零线程占用),与编译宏 `THREAD_PARALLEL` 必须区分使用。
+**Prevention rule**: ① 判断某工具是否需要 OpenMP 链接旗标:看它是否显式链接 SEVN 对象(`SE_OBJS`)或引用 SEVN 符号——显式列出的静态库仅按需拉成员;同理,`evolve_sevn.cpp` 新增任何外部符号依赖(1893e 的 `rand_uint64` → `$(RANDFILES)`/`$(RANDLIBS)`)都要同步加到**所有**链接 `$(SE_OBJS)` 的目标(`grep -n 'SE_OBJS' Makefile.in`:主程序、format.transfer、hard.debug),否则该目标链接失败——外部 PR 只补了当时 fail 的那个,合并时须逐目标核对;② 改动外部库构建选项前,先 grep 其头文件的条件编译宏(`_OPENMP` 类)与 PeTar 侧编译旗标的耦合,并确认调用是否发生在 OpenMP 并行区;③ 链接期 `-fopenmp` ≠ 启用并行(零线程占用),与编译宏 `THREAD_PARALLEL` 必须区分使用。
 
 ### 2026-10-13: 外部头文件依赖黑洞——Makefile 不跟踪 ../SDAR 头变更、版本戳烧录
 
