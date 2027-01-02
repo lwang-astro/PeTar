@@ -1525,7 +1525,6 @@ public:
         galpy_manager.updatePotential(stat.time, true);
 
         galpy_manager.resetPotAcc();
-        galpy_manager.calcMovePotAccFromPot(stat.time, &stat.pcm.pos[0]);
 #endif
 
 #if (defined GALPY || defined AGAMA)
@@ -1561,6 +1560,13 @@ public:
 #endif
         }
 #endif //GALPY||AGAMA
+
+#ifdef GALPY
+        // the anti-acceleration of moving potentials is accumulated from the local particles only; sum it over ranks
+        // before adding the acceleration from the other potentials, which is already identical on all ranks
+        galpy_manager.sumPotAccMPI();
+        galpy_manager.calcMovePotAccFromPot(stat.time, &stat.pcm.pos[0]);
+#endif
 
 #ifdef EXTERNAL_HARD
 #ifndef GALPY
@@ -1622,7 +1628,8 @@ public:
 
             for (int k=0; k<6; k++) {
 #ifdef GALPY            
-                galpy_manager.calcAccPot(&(acc_box[k].x), pot, stat.time, input_parameters.gravitational_constant.value*pi.mass, &pos_origin_box[k][0], &pos_cluster_box[k][0]);
+                // zero mass: the offset probe positions must not add a reaction force to moving potential sets
+                galpy_manager.calcAccPot(&(acc_box[k].x), pot, stat.time, 0, &pos_origin_box[k][0], &pos_cluster_box[k][0]);
 #elif AGAMA
                 agama_manager.calcAccPot(&(acc_box[k].x), pot, stat.time, input_parameters.gravitational_constant.value*pi.mass, &pos_origin_box[k][0], &pos_cluster_box[k][0]);
 #endif

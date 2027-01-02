@@ -1554,6 +1554,24 @@ public:
         }        
     }
 
+    //! sum the anti-acceleration of moving potentials (mode 2) over all MPI ranks
+    /*! calcAccPot accumulates the anti-acceleration from the local particles only.
+      Call it after the particle loop and before calcMovePotAccFromPot, whose contribution
+      is already identical on all ranks. Without MPI it does nothing: the local particles are all particles.
+     */
+    void sumPotAccMPI() {
+#ifdef PARTICLE_SIMULATOR_MPI_PARALLEL
+        int nset = pot_set_pars.size();
+        for (int k=0; k<nset; k++) {
+            if (pot_set_pars[k].mode==2) {
+                double* acc_pot = pot_set_pars[k].acc;
+                double acc_loc[3] = {acc_pot[0], acc_pot[1], acc_pot[2]};
+                PS::Comm::getSum(acc_pot, acc_loc, 3);
+            }
+        }
+#endif
+    }
+
     //! kick velocity of moving potential (mode 2)
     /*!
       @param[in] dt: time step for kick [input unit]
@@ -1713,10 +1731,14 @@ public:
                     acc[0] += acc_x;
                     acc[1] += acc_y;
                     acc[2] += acc_z;
-                    if (mode_k==2) {
+                    if (mode_k==2 && gm!=0.0) {
                         double* acc_pot = pot_set_pars[k].acc;
-                        acc_pot[0] -= gm*acc_x/gm_pot; // anti-acceleration to potential set origin
+                        // anti-acceleration to potential set origin; atomic because particle loops run under omp parallel
+#pragma omp atomic
+                        acc_pot[0] -= gm*acc_x/gm_pot;
+#pragma omp atomic
                         acc_pot[1] -= gm*acc_y/gm_pot;
+#pragma omp atomic
                         acc_pot[2] -= gm*acc_z/gm_pot;
                     }
                 }

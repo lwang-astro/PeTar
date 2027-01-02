@@ -138,6 +138,22 @@ Periodically reviewed → verified entries are elevated to `SKILL.md` as hard ru
 
 **Pointer**: 规则与经过在 SDAR lessons 2026-12-18 条（`SDAR/.github/skills/sdar-fewbody-integration/assets/lessons-learned.md`）：SDAR 控制器改动里的 `const Float* xi = particles[i].pos;` 在 PeTar 里不编译；`SDAR/src/` 有改动就在报告前跑一次只编译构建（`make -C PeTar -j16`，不 install、不 select）。同日 SDAR 的 AR 步长控制器加了能量监视的舍入地板（`SDAR/docs/ar-controller-roundoff-floor_notes.md`）：PeTar 侧只做了编译检查，没有做数值验证。
 
+### 2027-01-01: `Build:` 横幅的 `built` 时间戳与 flags 可能陈旧——`src/build_info.hpp` 无 prerequisite，文件存在后 make 不再执行其规则
+
+**Mistake**: 四个 galpy 家族用 `install_petar_major_versions.sh` 完整重编（对象文件 mtime 为当日）后，横幅仍显示 `configured 2027-01-01 20:54:50; built 2026-12-29 17:30`。SKILL Gate 4 把横幅当 provenance 记录（含 flags），但 `built` 从首次生成后从未刷新。
+
+**Root cause**: `Makefile.in` 中 `src/build_info.hpp:` 规则无 prerequisite（也非 .PHONY/FORCE），文件一旦存在 make 即视为 up-to-date，`printf ... date` 与 `cmp -s` 的"内容变才改写"逻辑永远不再执行；`make clean` 也不删它。注释 "rewritten only when content changes" 是作者意图而非实际行为；若以不同 flags 重 configure，横幅的 `flags [...]` 同样停在首次生成的值——实测 galpy 家族的横幅列着 `-D STELLAR_EVOLUTION -D DISK_STAR_MERGER`，而真实编译行里根本没有，即 flags 串可以来自另一个家族的构建。
+
+**Prevention rule**: ① 读横幅时以 `configured` 时间和版本串（版本 + SHA + `-dirty`）判断来源，`built` 时间仅对首次构建可信；② 验证重建要看对象文件/二进制 mtime 与 build.log，不看横幅 `built`；③ 根治需改 Makefile（FORCE 触发 + 仅由一个小 TU 包含该头文件以免每次全量重编，或改为打印二进制 mtime），待定；④ 工作区任何未提交改动（哪怕是 agent 文档）都使横幅带 `-dirty`，要干净横幅就先提交或 stash。
+
+### 2027-01-01: `galpy_interface.h` 也被不含 FDPS 的 `external_test.cxx` 编译——新增 `PS::Comm` 调用必须在 MPI 宏内，求解器编过不等于家族编过
+
+**Mistake**: Mode-2 修复新增的 `GalpyManager::sumPotAccMPI()` 直接调用 `PS::Comm::getSum`，求解器与探针都编过、验证通过，但家族重建时 `build/petar.external.galpy` 报 `'PS' has not been declared`（`external_test.cxx` 不包含 FDPS 头、不定义 MPI 宏）。
+
+**Root cause**: 该头文件里所有既有的 `PS::Comm` 调用都在 `#ifdef PARTICLE_SIMULATOR_MPI_PARALLEL` 内，而它被两类翻译单元包含：带 FDPS/MPI 的求解器，和不带 FDPS 的工具 `petar.external.<mode>`。只编译求解器看不到工具的约束。
+
+**Prevention rule**: ① 在 `galpy-interface.h`/`agama-interface/*` 新增任何 FDPS 符号，一律放进 MPI 宏内（无 MPI 时本地粒子即全部粒子，空实现即正确）；② 头文件改动后的最小编译检查要覆盖 `src/external_test.cxx`（`-DGALPY -DFDPS_V8 -DFDPS_COMM`，加 SDAR/FDPS 头路径但不加 MPI 宏）；③ galpy 家族 `make clean` 后直接 `make -j install` 单目标会在 `EXT_INSTALL` 上与 `galpy-interface` 子 make 竞争（`install: cannot stat 'petar.galpy.help'`），按安装脚本的两步走：先 `make -j`，再 `make install`。④ 该工具翻译单元也不开 OpenMP（`Makefile.in` 的 `build/petar.external.$(ext_mode)` 规则无 `$(OMPFLAGS)`），头文件里新增的 `#pragma omp` 在 `-Wall` 下各报一条 `ignoring '#pragma omp atomic'`（良性，顺序执行即正确；按仓库惯例保留裸 pragma，不加 `_OPENMP` 守卫）。
+
 ---
 
 ## Binary Selection
@@ -538,6 +554,14 @@ comparisons, sorted-cck assumptions, ds-floor landing kills — moved to
 **Root cause**: EMP 轨迹插值数据以 `./ffgeneva/metal*.dat` 相对 **CWD** 打开（`bse-interface/bseEmp/emptrack/empfuncs.cpp` `setMetallicityInterpolation`），与仓库/二进制位置无关；par 文件不记录该路径，scratch 目录缺 `ffgeneva/` 即裸 assert。
 
 **Prevention rule**: bseEmp（trackmode=2）/ffbonn（=1）的 hard.debug 重放与生产 restart 目录迁移，必须在工作目录放 `ffgeneva/`（或 `ffbonn/`）软链/副本；dump 源目录常已带一份，拷 par 时一并链接。
+
+### 2027-01-01: Galpy Mode-2 势的反作用加速度只累加本地粒子且无 MPI 归约——"各 rank 只算本地粒子"的直觉对集体累加器不成立
+
+**Mistake**: Reviewer 在 restart 修复审查中标记 Mode-2（势中心"按其他势与粒子系统的力运动"）的反作用加速度为 rank 相关；直觉上"每 rank 只算本地粒子、势参数一致即可"想否决，用隔离对照实验才确认。
+
+**Root cause**: `calcAccPot` 对 Mode-2 集执行 `acc_pot -= (gm_i/gm_pot)·a_i`——这是对所有粒子的集体求和，却放在 `externalForce()` 的本地粒子循环里，Galpy 接口与 petar.hpp 之间没有任何 `PS::Comm` 归约；各 rank 的部分和驱动各自的 `kickMovePot/driftMovePot`，下一步 `broadcastDataMPI()` 再把 rank 0 的部分和轨迹覆盖到所有 rank 并写入状态文件。同一累加器在 `#pragma omp parallel for` 内无原子保护（多线程丢失更新）；KDKDK4 的 `externalForceGradient()` 以非零质量对每粒子调用 6 次 `calcAccPot`，梯度子步累加器为 7×，按子步权重 1/3、2/3 折算每树步有效 5×（实测，单 rank 亦然）。反作用项自 1126（2022-05，`ceb0e0c`）起存在；默认步模式为 kdkdk4，所有 Mode-2 运行都受影响。
+
+**Prevention rule**: ① 隔离对照实验（只放 Mode-2 Plummer、无星系势）指纹：2 rank 的反作用加速度与积分速度均为 1 rank 的 0.40×；有星系势时被 ~6 pc/Myr² 的银道加速度淹没，差异仅 1e-5 量级——验证 MPI 一致性必须用效应不被掩盖的对照。总能量误差**不是**这个 bug 的指纹：同一 IC 换成同位置的静态 Mode-0 势，2 rank 的 Error/Total 同样是 −8e-7（1 rank 1e-10）；纯 N-body（std 家族）2 rank 绝对误差 +0.033 vs 1 rank −8e-5。多 rank 下 hard 积分器里硬双星的混沌发散是该 IC 的既有基线行为（六组运行的树/PP 部分 Error_PP ≈ −8.4e-5 完全一致，差异全在 hard 项），曾一度被误归因为"反冲缺失"；② 逐粒子结果不需要跨 rank 一致，但任何由粒子循环累加出的集体量（反作用、质心、能量）都要显式归约 + 原子操作或线程私有累加；③ 排查手法：比较同一输出时刻 `*.galpy` 状态文件里 Mode-2 集的 Pos/Vel/acc（ASCII，14 位）；输出时刻存的 acc 来自非梯度子步，与解析值吻合不能排除梯度多计，要看积分速度。④ 2027-01-01 起已修（1888e）：`calcAccPot` 累加改 `#pragma omp atomic` 且 `gm=0` 不累加；`externalForce()` 粒子循环后 `sumPotAccMPI()`（`PS::Comm::getSum`，仅在 MPI 宏内）再 `calcMovePotAccFromPot`（其贡献各 rank 本就相同，必须放在求和之后）；梯度探测传 `gm=0`。验证：单 rank 单线程反作用速度恰变为 1/5 并与解析冲量吻合（0.99）；2 rank/1 rank 反作用比 0.40→1.000000；2 线程与 1 线程在该运行中一致（状态文件 14 位与粒子快照数值差均为 0；原子操作不保证跨线程数逐位可复现）；Mode-0 运行与修复前逐位一致（五组 cmp）。
 
 ## Post-Processing
 
