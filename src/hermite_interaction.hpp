@@ -305,7 +305,7 @@ public:
         auto* ptcl_mem = _gi.particles.getDataAddress();
         ASSERT(_gi.particles.cm.mass==_pi.mass);
         for (int i=0; i<_gi.particles.getSize(); i++) {
-            kp   += ptcl_mem[i].mass * ChangeOver::calcPotWTwo(_pi.changeover, ptcl_mem[i].changeover, r);
+            kp   += ptcl_mem[i].mass * ChangeOver::calcPotWTwo(_pj.changeover, ptcl_mem[i].changeover, r);
             k    += ptcl_mem[i].mass * ChangeOver::calcAcc0WTwo(_pj.changeover, ptcl_mem[i].changeover, r);
             kdot += ptcl_mem[i].mass * ChangeOver::calcAcc1WTwo(_pj.changeover, ptcl_mem[i].changeover, r, drdot);
         }
@@ -376,7 +376,7 @@ public:
             Float kp = 0.0;
             auto* ptcl_mem = _gi.particles.getDataAddress();
             for (int i=0; i<_gi.particles.getSize(); i++) {
-                kp   += ptcl_mem[i].mass * ChangeOver::calcPotWTwo(_pi.changeover, ptcl_mem[i].changeover, r);
+                kp   += ptcl_mem[i].mass * ChangeOver::calcPotWTwo(pj.changeover, ptcl_mem[i].changeover, r);
                 k    += ptcl_mem[i].mass * ChangeOver::calcAcc0WTwo(pj.changeover, ptcl_mem[i].changeover, r);
                 kdot += ptcl_mem[i].mass * ChangeOver::calcAcc1WTwo(pj.changeover, ptcl_mem[i].changeover, r, drdot);
             }
