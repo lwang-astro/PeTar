@@ -1026,6 +1026,16 @@ public:
     void updatePotentialSet() {
         freePotentialArgs();
         int nset = pot_set_pars.size(); 
+        // the reaction acceleration of a mode-2 set divides by GM: a changing argument (index -1) or a restart state
+        // file can drive GM to zero or below although the configure-file reader checked it; all ranks hold the same
+        // state here (after broadcastDataMPI), so they abort together
+        for (int k=0; k<nset; k++) {
+            auto& pot_set_par_k = pot_set_pars[k];
+            if (pot_set_par_k.mode==2 && !(pot_set_par_k.gm>0.0)) {
+                std::cerr<<"Galpy potential set "<<k<<": the GM of a potential set with mode 2 must be positive, now "<<pot_set_par_k.gm<<std::endl;
+                abort();
+            }
+        }
         pot_sets.resize(nset);
         for (int k=0; k<nset; k++) {
             pot_sets[k].generatePotentialArgs(pot_type_offset[k+1]-pot_type_offset[k], &(pot_type[pot_type_offset[k]]), &(pot_args[pot_args_offset[k]]));
@@ -1222,6 +1232,10 @@ public:
                                 labelCheck(fconf, "GM");
                                 fconf>>pot_set_par_k.gm;
                                 eofCheck(fconf, "g*m");
+                                if (pot_set_par_k.mode==2 && pot_set_par_k.gm<=0.0) {
+                                    std::cerr<<"Galpy config: set "<<k<<": the GM of a potential set with mode 2 must be positive, given "<<pot_set_par_k.gm<<std::endl;
+                                    abort();
+                                }
                                 // Pos
                                 labelCheck(fconf, "Pos");
                                 for (int j=0; j<3; j++) fconf>>pot_set_par_k.pos[j];
@@ -1359,6 +1373,10 @@ public:
                                     mode_k = 2;
                                 }
                                 pot_set_par_k.mode = mode_k;
+                                if (pot_set_par_k.mode==2 && pot_set_par_k.gm<=0.0) {
+                                    std::cerr<<"Galpy config: set "<<k<<": the GM of a potential set with mode 2 must be positive, given "<<pot_set_par_k.gm<<std::endl;
+                                    abort();
+                                }
                                 
                                 // types
                                 // modify array offset if number of pot in the set changes
@@ -1580,7 +1598,7 @@ public:
         double dt_scale = dt*tscale;
         for (size_t k=0; k<pot_set_pars.size(); k++) {
             int mode_k = pot_set_pars[k].mode;
-            assert(mode_k>=0||mode_k<=2);
+            assert(mode_k>=0 && mode_k<=2);
             if (mode_k==2) {
                 double* vel_k = pot_set_pars[k].vel;
                 double* acc_k = pot_set_pars[k].acc;
@@ -1599,7 +1617,7 @@ public:
         double dt_scale = dt*tscale;
         for (size_t k=0; k<pot_set_pars.size(); k++) {
             int mode_k = pot_set_pars[k].mode;
-            assert(mode_k>=0||mode_k<=2);
+            assert(mode_k>=0 && mode_k<=2);
             if (mode_k==2) {
                 double* vel_k = pot_set_pars[k].vel;
                 double* pos_k = pot_set_pars[k].pos;
@@ -1622,7 +1640,7 @@ public:
 
         for (size_t k=0; k<pot_set_pars.size(); k++) {
             int mode_k = pot_set_pars[k].mode;
-            assert(mode_k>=0||mode_k<=2);
+            assert(mode_k>=0 && mode_k<=2);
             if (mode_k==2) {
                 double* pos_k = pot_set_pars[k].pos; // galactic frame
                 double* acc_pot = pot_set_pars[k].acc;
@@ -1694,7 +1712,7 @@ public:
 
             for (int k=0; k<nset; k++) {
                 int mode_k = pot_set_pars[k].mode;
-                assert(mode_k>=0||mode_k<=2);
+                assert(mode_k>=0 && mode_k<=2);
                 int npot = pot_sets[k].npot;
                 double* pos_k = pot_set_pars[k].pos;
                 int i = (mode_k & 1); // get first bit to select frame (0: galactic; 1: rest)
@@ -1773,7 +1791,7 @@ public:
         double z[2] = {pos_g[2]*rscale, pos_l[2]*rscale};
         
         int mode_k = pot_set_pars[_iset].mode;
-        assert(mode_k>=0||mode_k<=2);
+        assert(mode_k>=0 && mode_k<=2);
         int npot = pot_sets[_iset].npot;
         double* pos_k = pot_set_pars[_iset].pos;
         int i = (mode_k & 1); // get first bit to select frame (0: galactic; 1: rest)        

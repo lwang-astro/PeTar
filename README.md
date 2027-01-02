@@ -1641,6 +1641,8 @@ petar.galpy.help [potential name]
 ```
 This command fetches the potential definition from the official Galpy documentation (note: not extensively tested). Additionally, the `-o` option enables the creation of a configuration file template of a specific potential. After adjustment of this file, it can be read by the `petar` command line option: `--galpy-conf-file`.
 
+A Mode-2 potential set needs a positive `GM` (its reaction acceleration divides by `GM`); PeTar rejects other values in the configure file and stops with a message when a changing argument or a restart state file drives `GM` to zero or below.
+
 ### References
 
 It is essential to include the relevant references when publishing results obtained using PeTar. These references can be found in the help function of `petar` and are displayed at the start of the output following a simulation run. Additionally, when activating a feature imported from an external library such as SSE/BSE or Galpy, the corresponding references are automatically included in the output.

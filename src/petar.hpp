@@ -530,7 +530,7 @@ public:
 #endif
         assert(r_search_vel_factor.value>0.0);
         assert(r_search_peri_factor.value>=1.0);
-        assert(data_format.value>=0||data_format.value<=3);
+        assert(data_format.value>=0 && data_format.value<=3);
         assert(time_end.value>=0.0);
         assert(dt_soft.value>=0.0);
         assert(dt_snap.value>0.0);

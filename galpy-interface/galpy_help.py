@@ -471,7 +471,7 @@ if __name__ == '__main__':
         print("                     0: The galactic frame")
         print("                     1: The particle-system frame; also follow the motion of its center")
         print("                     2: The galactic frame, but move based on the forces from other potentials and from the particle system")
-        print("               GM: gravitational constant * mass of potential, used to obtain acceleration from particle-system")
+        print("               GM: gravitational constant * mass of potential, used to obtain acceleration from particle-system; must be positive for Mode 2")
         print("               Pos, Vel: the initial position and velocity of the potential center [Galpy unit] in the reference frame depended on the Mode.")
         print("               Type, Arg: types and arguments of each potential, similar to those in --galpy-type-arg.")
         print("                          The number of values in Type line must be Ntype.")

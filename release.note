@@ -162,6 +162,7 @@
 155. (1885e) Remove the unused -i (start time) option of the standalone petar.bse/bseEmp/mobse/sevn drivers
 156. (1887e) Fix Galpy configure-mode MPI restart: time-dependent potential arguments jumped on non-root ranks (wrong external force). [major]
 157. (1888e) Fix Galpy Mode-2 potential sets: wrong reaction acceleration (per-rank partial sum, thread race, KDKDK4 gradient over-count). [major]
+158. (1890e) Add a check that Mode-2 potential sets keep a positive GM (reaction acceleration divides by it): configure file, run time, restart
 
 **Existing issues (consolidated, live list — historical sections below no longer repeat their issues)**
 

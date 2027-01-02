@@ -563,6 +563,14 @@ comparisons, sorted-cck assumptions, ds-floor landing kills — moved to
 
 **Prevention rule**: ① 隔离对照实验（只放 Mode-2 Plummer、无星系势）指纹：2 rank 的反作用加速度与积分速度均为 1 rank 的 0.40×；有星系势时被 ~6 pc/Myr² 的银道加速度淹没，差异仅 1e-5 量级——验证 MPI 一致性必须用效应不被掩盖的对照。总能量误差**不是**这个 bug 的指纹：同一 IC 换成同位置的静态 Mode-0 势，2 rank 的 Error/Total 同样是 −8e-7（1 rank 1e-10）；纯 N-body（std 家族）2 rank 绝对误差 +0.033 vs 1 rank −8e-5。多 rank 下 hard 积分器里硬双星的混沌发散是该 IC 的既有基线行为（六组运行的树/PP 部分 Error_PP ≈ −8.4e-5 完全一致，差异全在 hard 项），曾一度被误归因为"反冲缺失"；② 逐粒子结果不需要跨 rank 一致，但任何由粒子循环累加出的集体量（反作用、质心、能量）都要显式归约 + 原子操作或线程私有累加；③ 排查手法：比较同一输出时刻 `*.galpy` 状态文件里 Mode-2 集的 Pos/Vel/acc（ASCII，14 位）；输出时刻存的 acc 来自非梯度子步，与解析值吻合不能排除梯度多计，要看积分速度。④ 2027-01-01 起已修（1888e）：`calcAccPot` 累加改 `#pragma omp atomic` 且 `gm=0` 不累加；`externalForce()` 粒子循环后 `sumPotAccMPI()`（`PS::Comm::getSum`，仅在 MPI 宏内）再 `calcMovePotAccFromPot`（其贡献各 rank 本就相同，必须放在求和之后）；梯度探测传 `gm=0`。验证：单 rank 单线程反作用速度恰变为 1/5 并与解析冲量吻合（0.99）；2 rank/1 rank 反作用比 0.40→1.000000；2 线程与 1 线程在该运行中一致（状态文件 14 位与粒子快照数值差均为 0；原子操作不保证跨线程数逐位可复现）；Mode-0 运行与修复前逐位一致（五组 cmp）。
 
+### 2027-01-02: 范围断言写成 `x>=a||x<=b` 恒真——Galpy 势 mode 与 data_format 的 6 处断言从未生效；约束校验要放在状态被消费前的汇合点
+
+**Mistake**: `galpy_interface.h` 五处 `assert(mode_k>=0||mode_k<=2)` 与 `petar.hpp` 一处 `assert(data_format.value>=0||data_format.value<=3)` 用 `||` 连接上下界，对任何值都为真，Review 指出前从未被注意。同时新加的 Mode-2 `GM>0` 检查只放在 configure 文件读取器，漏掉 `Index -1` 线性递减 GM 与 restart 状态文件原样回读两条路径，会被 Reviewer 判为完整性缺口。
+
+**Root cause**: 范围检查的直觉写法是"不低于下界且不高于上界"，`||`/`&&` 一字之差不触发任何编译警告；输入校验只覆盖"读入"一处时，运行期演化与状态文件回读会绕过它。
+
+**Prevention rule**: ① 改动含断言的文件时 `grep -n -E 'assert\s*\([^;]*>=\s*[^;]*\|\|\s*[^;]*<='`（反向亦然），命中即改为 `&&`；② "某量必须满足约束"的校验放在状态被消费前的唯一汇合点做兜底（Galpy 为 `updatePotentialSet()`，`initial()` 与 `updatePotential()` 都经广播后到达，各 rank 一致中止），读取器处的检查只用于给出精确的文件上下文；③ 运行期兜底写 `!(x>0.0)` 而非 `x<=0.0`，NaN 一并拦截。
+
 ## Post-Processing
 
 ### 2026-09-14: 读 PeTar 二进制快照漏掉 `offset=HEADER_OFFSET` 且未指定 `interrupt_mode`
