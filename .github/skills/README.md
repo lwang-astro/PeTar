@@ -30,7 +30,7 @@ Every change to a customization file is judged against these four goals:
 | PeTar development rules (build, configure, `src/`, `tools/`, `test/`) | `AGENTS.md` + `.github/agents/*.md` |
 | Reference detail (flag tables, class APIs, per-scenario templates, measured benchmarks) | `.github/skills/…/assets/*.md` (on demand only) |
 | Where each former detail went | `SKILL_CONTENT_INDEX.md` (`Layering Contract` + coverage map) |
-| Incident records and prevention rules | `assets/lessons-learned.md` (not in the read path; a rule that must steer routine writing is promoted at once — `../SDAR/AGENTS.md` → Lessons-Learned Capture) |
+| Incident records and prevention rules | `assets/lessons-learned.md` (index) → `assets/lessons/<category>.md` (not in the read path; a rule that must steer routine writing is promoted at once — `../SDAR/AGENTS.md` → Lessons-Learned Capture) |
 | SDAR internals and shared processes | `../SDAR/AGENTS.md` |
 
 Rules about maintaining the customization files themselves belong **here** — never in `SKILL.md` or an agent definition.
@@ -43,7 +43,8 @@ Rules about maintaining the customization files themselves belong **here** — n
 - **Length budget per addition**: a new `SKILL.md` rule is at most 2 lines (~25 words) — one rule plus one pointer; measurements, rationale, and examples belong in `assets/` or `assets/lessons-learned.md`. A longer addition is a defect even when its content is correct; compress it in the same change.
 - **Scenario detail goes to a subset file**, not to the top layer.
 - **Agent definitions** carry role, tool/scope constraints, and delegation rules only — they never restate `SKILL.md`. They load on every invocation of the agent, so they meet the same context-efficiency bar: rules plus at most one clause of counter-intuitive rationale — persuasion, history, and narrative justification belong in `assets/lessons-learned.md`.
-- **Lessons entry titles must be self-contained one-line rules** (`### <date>: <one-line rule>`), so `grep -n '^### ' lessons-learned.md` is a complete index. Do **not** split `lessons-learned.md` into per-lesson files while it stays under the split trigger: the read cost is identical (~index + one entry either way) while splitting adds index drift on every capture. **Split trigger**: file > ~800 lines, one category > ~200 lines, or ambiguous titles.
+- **Lessons archive layout** (both repositories): `assets/lessons-learned.md` is an index — a category table with scopes; entries live in `assets/lessons/<category>.md`, titled `### <date>: <one-line rule, at most ~50 characters>` so `grep -n '^### '` on a category file is its complete index. A new entry goes into the matching category file in chronological order; a continuing investigation updates its own entry instead of appending a sequel (final root cause, the rules still valid, a **Ruled out** list). Split a category file only when it exceeds ~400 lines or its entries stop sharing one scope, and update the index table in the same change.
+- **Agent `tools:` lists name VS Code built-in tools and core tool sets only** (`read`, `edit`, `search`, `execute`, `agent`, `todo`, `web`, `notebook_tools/*`), so an agent definition behaves the same on every machine. Extension tool IDs (`ms-python.python/<tool>`) are renamed between extension versions and MCP tool sets (`<server>/*`) exist only where that server is configured — do not list either; use them from a session when needed.
 
 ## Health-Check Procedure
 

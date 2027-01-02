@@ -60,7 +60,7 @@ Delegation criteria, model allocation, and repository constraints are defined in
 
 The capture process is canonical in [SDAR/AGENTS.md](../SDAR/AGENTS.md). PeTar routing rule:
 
-- Lessons about PeTar surfaces (configure/build, `petar.*` tools, clustering physics, `test/`) → `.github/skills/petar-nbody-simulation/assets/lessons-learned.md`
+- Lessons about PeTar surfaces (configure/build, `petar.*` tools, clustering physics, `test/`) → the PeTar lessons archive: index at `.github/skills/petar-nbody-simulation/assets/lessons-learned.md`, entries in its `assets/lessons/<category>.md`
 - Lessons rooted in SDAR code (`SDAR/src/`, `SDAR/sample/*`, `SDAR/tools/`) → SDAR's lessons file, with a one-line pointer here if PeTar context matters.
 
 ## Doc & Plan Organization

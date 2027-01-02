@@ -1,7 +1,7 @@
 ---
 description: "Use when: coordinating or performing PeTar development and maintenance work — direct code/doc edits, planning, simulation execution routing, and review/validation routing."
 name: "PeTar Developer"
-tools: [execute, read, agent, ms-python.python/getPythonEnvironmentInfo, ms-python.python/getPythonExecutableCommand, ms-python.python/installPythonPackage, ms-python.python/configurePythonEnvironment, ms-toolsai.jupyter/configureNotebook, ms-toolsai.jupyter/listNotebookPackages, ms-toolsai.jupyter/installNotebookPackages, edit, search, web, 'notebook_tools/*', 'pylance-mcp-server/*', todo]
+tools: [execute, read, edit, search, agent, todo, web, 'notebook_tools/*']
 agents: ["PeTar Simulation Engineer", "PeTar Reviewer", "Explore"]
 user-invocable: true
 model: [GLM-5.4 (CodingPlan) (gcmp.zhipu), GLM-5.3 (CodingPlan) (gcmp.zhipu)]
